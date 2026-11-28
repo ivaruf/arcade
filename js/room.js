@@ -8,6 +8,7 @@ import { createZoodokuIsland } from './zoodoku.js';
 import { createGeometryPongIsland } from './geometrypong.js';
 import { createHeistIsland } from './heist.js';
 import { createStarswingIsland } from './starswing.js';
+import { createSugarflipIsland } from './sugarflip.js';
 import { createSpectaclesIsland } from './spectacles.js';
 
 /* =============================================================================
@@ -71,6 +72,12 @@ export const PLATFORMS = [
   // over the hangar opposite: the east's upper island, and the highest deck
   // in the sky, which also keeps the outcrop out of its own view's frustum.
   { id: 'starswing', name: 'The star ladder', x: [14, 26], z: [-6, 6], y: 13 },
+  // A candy factory on a chocolate bar on a waffle cone (js/sugarflip.js),
+  // fourteen and a half metres over the aquarium: the north's upper island,
+  // and the last of the five below to get one. High enough to stay out of
+  // the title shot, which looks straight at the aquarium, and to keep the
+  // aquarium out of its own view.
+  { id: 'sugarflip', name: 'The candy factory', x: [-5.5, 5.5], z: [-25.5, -14.5], y: 12 },
   { id: 'neonfox', name: 'The neon arena', x: [-25, -13], z: [-24, -12], y: 2 },
   { id: 'lobbots', name: 'The proving ground', x: [-25, -13], z: [12, 24], y: .5 },
   { id: 'welcome', name: 'The welcome cloud', x: [-6, 6], z: [-5, 5], y: 0 },
@@ -105,6 +112,7 @@ export const BEACONS = {
   geometry_pong: { x: 24.7, y: 12, z: -24.3, top: 5.2 },
   heist: { x: -27.7, y: 11, z: 6.7, top: 5.2 },
   starswing: { x: 25.7, y: 13, z: -5.7, top: 5.2 },
+  sugarflip: { x: 4.9, y: 12, z: -24.9, top: 5.2 },
   lobbots: { x: -24.5, y: .5, z: 18, top: 5.2 },
   neonfox: { x: -24.5, y: 2, z: -18, top: 5.4 },
   dam: { x: 23, y: 1, z: -18, top: 5.0 },
@@ -620,7 +628,7 @@ export async function buildWorld(scene) {
   // their full bounds, not their centres: Drifting cloud.007 reaches into the
   // sign even though its centre sits outside the deck. Keep this at load time
   // too so an older cached cloud-world.glb cannot obscure a newly added island.
-  const newIslands = PLATFORMS.filter((p) => ['lobbots', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'spectacles'].includes(p.id));
+  const newIslands = PLATFORMS.filter((p) => ['lobbots', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'sugarflip', 'spectacles'].includes(p.id));
   for (const mesh of held.meshes) {
     if (!/^(Near cloud|Drifting cloud)/.test(mesh.name)) continue;
     mesh.computeWorldMatrix(true);
@@ -699,6 +707,17 @@ export async function buildWorld(scene) {
   // And Starswing's ladder: one matte for the deck, one draw per star colour.
   const starswing = createStarswingIsland(scene, PLATFORMS.find((p) => p.id === 'starswing'), { mast: BEACONS.starswing });
   for (const one of mergeStatic(starswing.statics, { label: 'Starswing', cell: 1e6 })) one.freezeWorldMatrix();
+  // And Sugarflip's factory: one matte for chocolate and candy, one draw per glow.
+  // Culled by box and not only by sphere, Babylon's default: the factory, its
+  // smoke and its cone make one tall mesh whose sphere reaches down into the
+  // title shot and the aquarium's view, which never see the island at all.
+  // One cell of Infinity, not 1e6: this island straddles x = 0, and a cell
+  // floors -0.5 and 0.5 into different cells, which split every draw in two.
+  const sugarflip = createSugarflipIsland(scene, PLATFORMS.find((p) => p.id === 'sugarflip'), { mast: BEACONS.sugarflip });
+  for (const one of mergeStatic(sugarflip.statics, { label: 'Sugarflip', cell: Infinity })) {
+    one.freezeWorldMatrix();
+    one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
+  }
   // Spectacles: deck, bulbs and board. The rocket pad on it is main.js's,
   // because it is something the gopher uses rather than scenery.
   const spectacles = createSpectaclesIsland(scene, PLATFORMS.find((p) => p.id === 'spectacles'));
@@ -721,8 +740,9 @@ export async function buildWorld(scene) {
       ...geometryPong.blockers,
       ...heist.blockers,
       ...starswing.blockers,
+      ...sugarflip.blockers,
       ...spectacles.blockers,
     ],
-    animate(dt) { swimmers.animate(dt); gears.animate(dt); swirls.animate(dt); neonfox.animate(dt); foxrace.animate(dt); minimaze.animate(dt); zoodoku.animate(dt); geometryPong.animate(dt); heist.animate(dt); starswing.animate(dt); },
+    animate(dt) { swimmers.animate(dt); gears.animate(dt); swirls.animate(dt); neonfox.animate(dt); foxrace.animate(dt); minimaze.animate(dt); zoodoku.animate(dt); geometryPong.animate(dt); heist.animate(dt); starswing.animate(dt); sugarflip.animate(dt); },
   };
 }
