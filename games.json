@@ -138,6 +138,7 @@
       "slug": "sugarflip",
       "name": "Sugarflip",
       "accent": "#ff5fa2",
+      "icon": "assets/games/sugarflip-192.png",
       "tagline": "Pinball in a candy factory.",
       "description": "A pinball table in a candy factory on the night shift. Flip the gumball with two wooden spoons, pop the lollipops, knock down the gummy bears, send it up the conveyor belt and fill all four sweet jars for a candy party. Three balls, a kind ball save and no tilt.",
       "theme": "#2b1610",
