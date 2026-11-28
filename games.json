@@ -133,6 +133,18 @@
         "tagline": "Sving deg fra stjerne til stjerne.",
         "description": "En klatretur med én knapp gjennom en lysende nattehimmel. Hold for å gripe en stjerne og svinge rundt den, slipp for å fly videre til den neste, og se hvor høyt du kommer før himmelen drar fra deg."
       }
+    },
+    {
+      "slug": "sugarflip",
+      "name": "Sugarflip",
+      "accent": "#ff5fa2",
+      "tagline": "Pinball in a candy factory.",
+      "description": "A pinball table in a candy factory on the night shift. Flip the gumball with two wooden spoons, pop the lollipops, knock down the gummy bears, send it up the conveyor belt and fill all four sweet jars for a candy party. Three balls, a kind ball save and no tilt.",
+      "theme": "#2b1610",
+      "nb": {
+        "tagline": "Flipperspill i en godterifabrikk.",
+        "description": "Et flipperspill i en godterifabrikk på nattskift. Slå tyggegummikula med to tresleiver, treff slikkepinnene, velt gelébamsene, send kula opp transportbåndet og fyll alle fire godterikrukkene for å få godterifest. Tre kuler, en snill ballredder og ingen tilt."
+      }
     }
   ]
 }

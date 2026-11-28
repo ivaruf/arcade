@@ -56,6 +56,8 @@ import { t } from './i18n.js';
  * bank, square to it and facing the hub, its box inside the block's kerb so
  * the police car's street stays clear. Starswing's stands 2.4m north of its
  * cabinet on the far apron, square to it and facing back at the star ladder.
+ * Sugarflip's stands 2.4m west of its pinball table in front of the factory,
+ * square to it and facing the hub, between the table and the lollipop.
  */
 const MACHINES = [
   { slug: 'lobbots', title: 'LOBBOTS', x: -22, z: 15.6, y: .5, yaw: Math.PI / 2 },
@@ -70,6 +72,7 @@ const MACHINES = [
   { slug: 'geometry_pong', title: 'Geometry Pong', x: 24.3, z: -18.6, y: 12, yaw: -Math.PI / 2 },
   { slug: 'heist', title: 'HEIST', x: -19.15, z: -4.4, y: 11, yaw: Math.PI / 2 },
   { slug: 'starswing', title: 'Starswing', x: 24.3, z: -.8, y: 13, yaw: -Math.PI / 2 },
+  { slug: 'sugarflip', title: 'Sugarflip', x: -3.0, z: -19.4, y: 12, yaw: 0 },
 ];
 
 /**
