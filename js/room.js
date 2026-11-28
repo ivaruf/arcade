@@ -135,6 +135,7 @@ export const PLACEMENT = {
   geometry_pong: 'geometry_pong',
   heist: 'heist',
   starswing: 'starswing',
+  sugarflip: 'sugarflip',
   lobbots: 'lobbots',
   neonfox: 'neonfox',
   maxgear: 'race',
@@ -167,6 +168,10 @@ export const SLOTS = {
   // Land on the hub side, walk in under the ladder of stars, and play on the
   // far apron facing back at it, the comet swinging over your head.
   starswing: [{ x: 24.3, z: 1.6, yaw: -Math.PI / 2 }],
+  // The table stands in front of the factory facing the hub, between the
+  // lollipop and the conveyor: land on the hub side and it is right there,
+  // the backglass lit toward you and the factory behind it.
+  sugarflip: [{ x: -.6, z: -19.4, yaw: 0 }],
   lobbots: [{ x: -22, z: 18, yaw: Math.PI / 2 }],
   neonfox: [{ x: -22, z: -18, yaw: Math.PI / 2 }],
   // Enter from the southwest, pass the reservoir on the right, then play.
@@ -258,6 +263,9 @@ export function blockerFor(slot, local) {
 const FOOTPRINT = {
   double: [{ x: 0, z: .11, hx: 1.2, hz: .62, top: 2.32 }],
   classic: [{ x: 0, z: 0.11, hx: 0.6, hz: 0.62, top: 2.32 }],
+  // Sugarflip's pinball table (js/pinball.js): longer than an upright is
+  // wide, its backbox overhanging the back.
+  table: [{ x: 0, z: -.06, hx: .46, hz: .8, top: 1.76 }],
 };
 
 export const footprintOf = (kind) => FOOTPRINT[kind] || FOOTPRINT.classic;

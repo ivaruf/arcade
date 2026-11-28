@@ -20,8 +20,9 @@ northwest, Fishtank north, Dam Break northeast, Supermine east, Supermine
 Adventure southeast, Swirls south, Lobbots southwest, and Maxgear west.
 MiniMaze floats above Lobbots in the southwest, Zoodoku above Supermine
 Adventure in the southeast, Geometry Pong above Dam Break in the northeast,
-HEIST above Maxgear's gyro hangar in the west, and Starswing above Supermine's
-outcrop in the east.
+HEIST above Maxgear's gyro hangar in the west, Starswing above Supermine's
+outcrop in the east, and Sugarflip's candy factory above Fishtank's aquarium in
+the north.
 Their different heights make getting between them a
 short flight.
 
@@ -116,6 +117,32 @@ at the crossing and play in front of the bank, facing back toward the hub; the
 take-home machine stands 2.4 m to the left, inside the kerb so the police
 car's street stays clear. The cabinet art is the game's own 192 px icon,
 `assets/games/heist-192.png`, cached with the shell.
+
+Sugarflip occupies **The candy factory** at `(0, 12, -20)`, fourteen and a
+half metres over the aquarium: the factory from the game, on the night shift,
+floated on an upside-down waffle cone with a cherry hanging from its tip. The
+deck is a bar of the game's darkest chocolate scored into squares, iced round
+the edge in bubblegum pink with drips running down the sides. At the back
+stands the hall — chocolate walls, a zigzag roof of pink, a row of lit lemon
+windows and three candy-cane chimneys puffing smoke in pink, mint and sky. Out
+of its door a conveyor with mint rails climbs toward the hub to a gumball
+machine whose globe is full, and on the other side stands a giant lollipop.
+One gumball plays the game's serve backwards: it rolls out of the door, rides
+the belt up, hops into the machine's lid and drops in, and the next comes out
+in the next flavour. `js/sugarflip.js` builds it all in code: one
+vertex-coloured matte and one draw per glow colour, the gumball the only mover,
+still while the belt is out of view. Its machine is **the arcade's only one
+that is not an upright**: a pinball table (`js/pinball.js`), built in code
+like the islands — a chocolate cabinet on chrome legs, a coin door, a lockdown
+bar, a candy-cane plunger, the game's own table in miniature under the glass
+(painted once, from the game's `js/table.js` numbers) and a lit backbox whose
+backglass is the factory under the SUGARFLIP wordmark, with the tagline and
+PLAY on a dot-matrix strip along its foot. Its backglass is the cabinet's
+screen, so it breathes and lights up as a CRT does; the coin dive goes down
+onto the playfield instead, where a pinball player looks. Land on the hub side
+and the table is right there, facing you, the factory behind it; the
+take-home machine stands 2.4 m to its right. The table needs no icon, its
+backglass being its art; the curtain takes one from the game's own manifest.
 
 **Spectacles** (*Spektakkelet*) is not a game's island: it is where the
 arcade puts on shows, at `(9.25, 2, 29.5)`, past Swirls' quiet cloud and seen
@@ -474,6 +501,7 @@ boot card says so plainly if the script never arrives.
 | `js/main.js` | Phases, movement, collision, the camera, the coin |
 | `js/room.js` | The platforms, the sky box, the placements, the mood |
 | `js/cabinets.js` | One machine per game: tint, marquee, CRT art, floor mark |
+| `js/pinball.js` | Sugarflip's machine, the one table: body, playfield, backglass |
 | `js/gopher.js` | Two models, one pivot, and all the procedural animation |
 | `js/launcher.js` | The handover from cabinet screen to running game |
 | `js/registry.js` | `games.json` → titles, icons, colours, URLs |
@@ -522,7 +550,9 @@ Models come from `assets/3d/`, which is a static kit with its own
 - `machine-classic.glb` — the one cabinet kind, stamped out of an
   `AssetContainer` with materials cloned so each machine takes its game's
   colour. The kit's racer and dance cabinets are not used: a seat and a floor
-  pad each stick a metre and a half into a nine-metre platform.
+  pad each stick a metre and a half into a nine-metre platform. The one
+  machine that is not this upright is Sugarflip's pinball table, built in code
+  by `js/pinball.js` and given an island of its own to stand on.
 - `gopher-scarf.glb`, `gopher-scarf-cloud.glb` — the player, in both forms
 
 **The clouds are metaballs, not spheres.** This is the one place in the hub

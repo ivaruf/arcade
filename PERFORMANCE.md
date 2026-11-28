@@ -175,6 +175,43 @@ below the view and the same island costs 281. **Where an upper island
 stands decides what its view pays for the one below.** The deck's nebula is
 nine flat discs in the matte, so it cost no draw at all.
 
+## Sugarflip's candy factory and pinball table (2026-11-28)
+
+The fourth island built to the rules from the start (`js/sugarflip.js`), and
+the first machine that is not an upright (`js/pinball.js`). Same bench, same
+settings, before (b0213aa) → after:
+
+| view | draw calls | active | CPU ms |
+|---|---|---|---|
+| near Sugarflip (new) | 226 | 84 | 2.68–3.08 |
+| title | 495 → 495 | 237 → 237 | see below |
+| near the aquarium (below it) | 320 → 320 | 134 → 134 | see below |
+| overview | 1,349 → 1,387 | 781 → 810 | see below |
+
+Scene 1,079 → 1,109 meshes, 464 → 478 materials, shadow casters 241 → 256
+(the take-home machine; neither the island nor the table casts). The island is
+five meshes: some two hundred still pieces merge to four (one vertex-coloured
+matte, lemon, pink, mint), and the gumball is the only mover. The table is six:
+its body merged to three (matte, the game's neon, lemon coin slots), the
+playfield, the backglass and the floor mark. The CPU column was not
+comparable this time: the Mac was busy with other lanes, and two paired runs
+of the unchanged tree and the new one, back to back, gave the title 3.4–4.0
+ms before and 4.1–4.9 after for exactly the same draws and active meshes,
+with the neon arena, which nothing here touches, between 2.8 and 5.1 on
+either. Two things the first measurement caught, both worth knowing for the
+next island:
+
+- **A merge cell of 1e6 is not one cell across zero.** mergeStatic floors
+  each centre by the cell, so -0.5 and 0.5 land in cells -1 and 0, and an
+  island that straddles x = 0 came out as two meshes per material. This one
+  merges with `cell: Infinity`, which floors everything to 0 (or -0, which
+  prints the same). The other islands all sit on one side of both axes.
+- **Babylon culls by sphere alone by default**, and one tall merged mesh —
+  factory, smoke and cone — has a sphere that reached down into the title
+  shot and the aquarium's view, which drew it (+4 draws each) without ever
+  showing it. Its merged meshes cull by box (`CULLINGSTRATEGY_STANDARD`),
+  which put both views back to exactly their numbers from before.
+
 ## Ratified
 
 - **Islands carry flat colour as vertex colours (COLOR_0, linear)**, with

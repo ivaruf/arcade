@@ -76,6 +76,7 @@ const SHELL_FILES = [
   './js/foxrace.js',
   './js/moving.js',
   './js/cabinets.js',
+  './js/pinball.js',
   './js/gopher.js',
   './js/customization.js',
   './js/wardrobe.js',

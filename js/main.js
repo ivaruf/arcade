@@ -681,7 +681,8 @@ function startDive(cabinet, silent = false) {
     to: {
       alpha: cabinet.cameraAlpha,
       // Slightly below the screen's centre: a gopher looks UP at a cabinet.
-      beta: Math.PI / 2 + 0.16,
+      // A table says otherwise: there the player looks down at the playfield.
+      beta: cabinet.cameraBeta ?? Math.PI / 2 + 0.16,
       radius: cabinet.cameraRadius,
       target: cabinet.screenPoint.clone(),
     },

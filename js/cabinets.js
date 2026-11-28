@@ -29,6 +29,7 @@
 
 import { container, footprintOf, blockerFor, mergeStatic, PLACEMENT, SLOTS, PLATFORMS } from './room.js';
 import { t, gameText } from './i18n.js';
+import { TABLE } from './pinball.js';
 
 /**
  * One cabinet, in whatever colour the game is.
@@ -38,7 +39,9 @@ import { t, gameText } from './i18n.js';
  * metre and a half into the room each, which is a lot of furniture to say
  * "this is a different game" when the marquee, the screen and the neon
  * already say it in that game's own colours. So every machine is the upright
- * now, and the variety is the tint.
+ * now, and the variety is the tint — with one exception that is the game
+ * itself: Sugarflip is pinball, so its machine is a table (js/pinball.js),
+ * built in code and given an island of its own to stand on.
  */
 const KINDS = [{ kind: 'classic', accentMaterial: 'Mint neon', stand: 1.3, cinema: 1.25 }];
 const DOUBLE = { kind: 'double', accentMaterial: 'Mint neon', stand: 1.55, cinema: 1.65, width: 2 };
@@ -380,76 +383,80 @@ function emissivePanel(name, texture, scene) {
  * camera goes when a coin drops.
  */
 async function machine(scene, shadows, held, spec, game, slot) {
-  const SCREEN = { ...BASE_SCREEN, width: BASE_SCREEN.width * (spec.width || 1) };
+  const SCREEN = spec.screen || { ...BASE_SCREEN, width: BASE_SCREEN.width * (spec.width || 1) };
   const MARQUEE = { ...BASE_MARQUEE, width: BASE_MARQUEE.width * (spec.width || 1) };
   const floor = slot.floor ?? 0;
   const holder = new BABYLON.TransformNode(`cabinet:${game ? game.slug : spec.kind}`, scene);
   holder.position.set(slot.x, floor, slot.z);
   holder.rotation.y = slot.yaw;
-
-  // A game's cabinet shares its kind's materials and clones only the neon,
-  // which is the one thing that differs: every game darkens its screen glass
-  // the same way, and nothing else is touched. Ten cabinets used to bring
-  // eight materials each. Decor clones the lot, because it dims every
-  // emissive it has, and that must not dim the machines that matter.
-  const stamped = held.instantiateModelsToScene((name) => name, !game);
-  for (const root of stamped.rootNodes) root.parent = holder;
-  if (game) realizeInstances(holder);
-
   const accent = game ? BABYLON.Color3.FromHSV(slot.hue ?? hueFor(game), 0.72, 1) : null;
-  let neon = null;
-  for (const node of holder.getChildMeshes()) {
-    node.isPickable = false;
-    node.receiveShadows = true;
-
-    // The baked marquee word and the nine screen pixels are about to be
-    // replaced by our own, so they go rather than fight for the same surface.
-    if (game && (node.name.startsWith('Marquee lettering') || node.name.startsWith('Screen pixel'))) {
-      node.dispose();
-      continue;
-    }
-
-    const mat = node.material;
-    if (!mat) continue;
-    if (accent && mat.name.startsWith(spec.accentMaterial)) {
-      if (!neon) {
-        neon = mat.clone(`${mat.name} ${game.slug}`);
-        neon.albedoColor = accent.scale(0.85);
-        // Side cheeks and the marquee box are a lot of surface for a tube this
-        // bright: at full value the glow layer blooms a whole cabinet into one
-        // white slab. This much is still unmistakably neon.
-        neon.emissiveColor = accent.scale(0.42);
-      }
-      node.material = neon;
-    }
-    // The model's own screen glass sits behind our plane; darken it so the two
-    // do not both glow through each other at a grazing angle.
-    if (game && mat.name.startsWith('Screen glass')) {
-      mat.albedoColor = new BABYLON.Color3(0.01, 0.02, 0.03);
-      mat.emissiveColor = BABYLON.Color3.Black();
-    }
-  }
-
-  // Thirty-odd meshes a cabinet, eight cabinets. The materials are this
-  // cabinet's own clones and final by now, and nothing below looks a mesh up
-  // again — the screen and marquee are panels built after this — so fold the
-  // body into one mesh per material (room.js mergeStatic).
   const label = `cabinet:${game ? game.slug : spec.kind}`;
-  if (game) {
-    // The first game cabinet of a kind folds its body; the rest instance it.
-    const still = stillParts(holder);
-    const body = bodies.get(held);
-    if (!body) bodies.set(held, foldBody(holder, still, label));
-    else {
-      for (const m of still) m.dispose(false, false);
-      for (const source of body) {
-        const own = source.material?.name.startsWith(spec.accentMaterial) ? neon : null;
-        shareBody(source, holder, own, label);
+
+  // A kind built in code (pinball.js) brings its own body, already folded.
+  if (spec.build) spec.build(scene, holder, accent, label);
+  else {
+    // A game's cabinet shares its kind's materials and clones only the neon,
+    // which is the one thing that differs: every game darkens its screen glass
+    // the same way, and nothing else is touched. Ten cabinets used to bring
+    // eight materials each. Decor clones the lot, because it dims every
+    // emissive it has, and that must not dim the machines that matter.
+    const stamped = held.instantiateModelsToScene((name) => name, !game);
+    for (const root of stamped.rootNodes) root.parent = holder;
+    if (game) realizeInstances(holder);
+
+    let neon = null;
+    for (const node of holder.getChildMeshes()) {
+      node.isPickable = false;
+      node.receiveShadows = true;
+
+      // The baked marquee word and the nine screen pixels are about to be
+      // replaced by our own, so they go rather than fight for the same surface.
+      if (game && (node.name.startsWith('Marquee lettering') || node.name.startsWith('Screen pixel'))) {
+        node.dispose();
+        continue;
+      }
+
+      const mat = node.material;
+      if (!mat) continue;
+      if (accent && mat.name.startsWith(spec.accentMaterial)) {
+        if (!neon) {
+          neon = mat.clone(`${mat.name} ${game.slug}`);
+          neon.albedoColor = accent.scale(0.85);
+          // Side cheeks and the marquee box are a lot of surface for a tube this
+          // bright: at full value the glow layer blooms a whole cabinet into one
+          // white slab. This much is still unmistakably neon.
+          neon.emissiveColor = accent.scale(0.42);
+        }
+        node.material = neon;
+      }
+      // The model's own screen glass sits behind our plane; darken it so the two
+      // do not both glow through each other at a grazing angle.
+      if (game && mat.name.startsWith('Screen glass')) {
+        mat.albedoColor = new BABYLON.Color3(0.01, 0.02, 0.03);
+        mat.emissiveColor = BABYLON.Color3.Black();
       }
     }
-    for (const m of holder.getChildMeshes()) m.freezeWorldMatrix();
-  } else {
-    for (const m of mergeStatic(holder.getChildMeshes(), { cell: 1e6, label })) m.freezeWorldMatrix();
+
+    // Thirty-odd meshes a cabinet, eight cabinets. The materials are this
+    // cabinet's own clones and final by now, and nothing below looks a mesh up
+    // again — the screen and marquee are panels built after this — so fold the
+    // body into one mesh per material (room.js mergeStatic).
+    if (game) {
+      // The first game cabinet of a kind folds its body; the rest instance it.
+      const still = stillParts(holder);
+      const body = bodies.get(held);
+      if (!body) bodies.set(held, foldBody(holder, still, label));
+      else {
+        for (const m of still) m.dispose(false, false);
+        for (const source of body) {
+          const own = source.material?.name.startsWith(spec.accentMaterial) ? neon : null;
+          shareBody(source, holder, own, label);
+        }
+      }
+      for (const m of holder.getChildMeshes()) m.freezeWorldMatrix();
+    } else {
+      for (const m of mergeStatic(holder.getChildMeshes(), { cell: 1e6, label })) m.freezeWorldMatrix();
+    }
   }
 
   // A blocker carries the floor it stands on, so a machine in the basement
@@ -482,9 +489,9 @@ async function machine(scene, shadows, held, spec, game, slot) {
     return cabinet;
   }
 
-  // ---- the CRT ----
-  const icon = await loadIcon(game.icon);
-  const screenTex = new BABYLON.DynamicTexture(`crt:${game.slug}`, { width: 512 * (spec.width || 1), height: 360 }, scene, true);
+  // ---- the CRT, or whatever the kind has for a screen ----
+  const icon = spec.draw ? null : await loadIcon(game.icon);
+  const screenTex = new BABYLON.DynamicTexture(`crt:${game.slug}`, spec.texture || { width: 512 * (spec.width || 1), height: 360 }, scene, true);
   screenTex.hasAlpha = false;
   const screen = panel(`crt:${game.slug}`, SCREEN, scene);
   screen.parent = holder;
@@ -492,17 +499,20 @@ async function machine(scene, shadows, held, spec, game, slot) {
   screen.rotation.x = SCREEN.tilt;
   screen.material = emissivePanel(`crtMat:${game.slug}`, screenTex, scene);
 
-  // ---- the marquee ----
-  const marqueeTex = new BABYLON.DynamicTexture(`marquee:${game.slug}`, { width: 1024 * (spec.width || 1), height: 204 }, scene, true);
-  const marquee = panel(`marquee:${game.slug}`, MARQUEE, scene);
-  marquee.parent = holder;
-  marquee.position.set(0, MARQUEE.y, MARQUEE.z);
-  marquee.material = emissivePanel(`marqueeMat:${game.slug}`, marqueeTex, scene);
-  const mctx = marqueeTex.getContext();
-  drawMarquee(mctx, marqueeTex.getSize().width, 204, game, accent);
-  marqueeTex.anisotropicFilteringLevel = 8;
-  marqueeTex.update();
-  for (const layer of scene.effectLayers || []) if (layer.addExcludedMesh) layer.addExcludedMesh(marquee);
+  // ---- the marquee: a built kind's name is part of its own art ----
+  let marquee = null;
+  if (!spec.build) {
+    const marqueeTex = new BABYLON.DynamicTexture(`marquee:${game.slug}`, { width: 1024 * (spec.width || 1), height: 204 }, scene, true);
+    marquee = panel(`marquee:${game.slug}`, MARQUEE, scene);
+    marquee.parent = holder;
+    marquee.position.set(0, MARQUEE.y, MARQUEE.z);
+    marquee.material = emissivePanel(`marqueeMat:${game.slug}`, marqueeTex, scene);
+    const mctx = marqueeTex.getContext();
+    drawMarquee(mctx, marqueeTex.getSize().width, 204, game, accent);
+    marqueeTex.anisotropicFilteringLevel = 8;
+    marqueeTex.update();
+    for (const layer of scene.effectLayers || []) if (layer.addExcludedMesh) layer.addExcludedMesh(marquee);
+  }
 
   // ---- the spot on the floor that says stand here ----
   const decal = BABYLON.MeshBuilder.CreateDisc(`decal:${game.slug}`, { radius: 0.62, tessellation: 28 }, scene);
@@ -521,9 +531,12 @@ async function machine(scene, shadows, held, spec, game, slot) {
   // The gopher's mark, and the camera's, both in world space so the game loop
   // never has to think about cabinet-local axes again.
   const front = new BABYLON.Vector3(Math.sin(slot.yaw), 0, Math.cos(slot.yaw));
+  // Where the dive aims: the glass, or for a table the middle of its playfield.
+  const aim = spec.look || SCREEN;
   Object.assign(cabinet, {
     screenMesh: screen,
     screenTex,
+    draw: spec.draw || drawScreen,
     decalMat,
     icon,
     // Not `false`: setLit refuses to redraw a screen that is already in the
@@ -533,13 +546,15 @@ async function machine(scene, shadows, held, spec, game, slot) {
     floor,
     stand: new BABYLON.Vector3(slot.x + front.x * spec.stand, floor, slot.z + front.z * spec.stand),
     screenPoint: new BABYLON.Vector3(
-      slot.x + front.x * SCREEN.z,
-      floor + SCREEN.y,
-      slot.z + front.z * SCREEN.z,
+      slot.x + front.x * aim.z,
+      floor + aim.y,
+      slot.z + front.z * aim.z,
     ),
     /** ArcRotateCamera pose that ends up dead in front of the glass. */
     cameraAlpha: Math.atan2(front.z, front.x),
     cameraRadius: spec.cinema,
+    /** Its angle from straight up; main.js has the upright's when this is unset. */
+    cameraBeta: spec.beta,
     /** Facing the machine means facing along -front. */
     faceYaw: Math.atan2(-front.x, -front.z),
   });
@@ -572,7 +587,7 @@ document.addEventListener('arcade:lang', () => {
 function paintScreen(cabinet) {
   const lit = cabinet.lit;
   const { width, height } = cabinet.screenTex.getSize();
-  drawScreen(cabinet.screenTex.getContext(), width, height, cabinet.game, cabinet.accent, cabinet.icon, lit);
+  cabinet.draw(cabinet.screenTex.getContext(), width, height, cabinet.game, cabinet.accent, cabinet.icon, lit);
   cabinet.screenTex.update();
   if (cabinet.decalMat) cabinet.decalMat.alpha = lit ? 0.5 : 0.16;
 }
@@ -627,9 +642,10 @@ export async function placeCabinets(scene, shadows, games) {
   const cabinets = [];
   const plan = floorPlan(games);
   for (let i = 0; i < plan.length; i++) {
-    const spec = ['neonfox', 'fishtank'].includes(plan[i].game.slug) ? DOUBLE : KINDS[i % KINDS.length];
+    const slug = plan[i].game.slug;
+    const spec = slug === 'sugarflip' ? TABLE : ['neonfox', 'fishtank'].includes(slug) ? DOUBLE : KINDS[i % KINDS.length];
     try {
-      cabinets.push(await machine(scene, shadows, await need(spec.kind), spec, plan[i].game, plan[i].slot));
+      cabinets.push(await machine(scene, shadows, spec.build ? null : await need(spec.kind), spec, plan[i].game, plan[i].slot));
     } catch (err) {
       console.error(`[cloudnine] could not stand up a cabinet for ${plan[i].game.slug}`, err);
     }
