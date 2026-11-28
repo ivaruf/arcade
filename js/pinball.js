@@ -254,20 +254,50 @@ function drawPlayfield(ctx, w, h) {
   field.arc(250, 250, 238, Math.PI, 0);
   field.lineTo(488, 1040);
   field.closePath();
-  ctx.fillStyle = CREAM;
+  // The game's own floor since its repaint: deep berry, not cream.
+  const floor = ctx.createLinearGradient(0, 0, 0, 1040);
+  floor.addColorStop(0, '#2c0b28');
+  floor.addColorStop(0.35, '#561743');
+  floor.addColorStop(0.7, '#4a133a');
+  floor.addColorStop(1, '#25091c');
+  ctx.fillStyle = floor;
   ctx.fill(field);
   // Candy stripes, faint, under everything.
   ctx.save();
   ctx.clip(field);
-  ctx.fillStyle = 'rgba(255,179,209,.35)';
+  ctx.fillStyle = 'rgba(255,140,200,.08)';
   for (let x = -1100; x < 560; x += 64) {
     ctx.beginPath();
     ctx.moveTo(x, 1040); ctx.lineTo(x + 26, 1040); ctx.lineTo(x + 1066, 0); ctx.lineTo(x + 1040, 0);
     ctx.fill();
   }
+  // The rainbow pinwheel under the bumpers, and the giant peppermint with
+  // its chocolate pool under the jars, as the game paints them.
+  [PINK, LEMON, MINT, SKY, GRAPE, CHERRY].forEach((colour, i) => {
+    for (const j of [i, i + 6]) {
+      ctx.beginPath();
+      ctx.moveTo(234, 248);
+      ctx.arc(234, 248, 132, j * Math.PI / 6, (j + 1) * Math.PI / 6);
+      ctx.fillStyle = colour;
+      ctx.fill();
+    }
+  });
+  disc(234, 606, 142, '#fbf3f6');
+  for (let i = 0; i < 8; i++) {
+    ctx.beginPath();
+    ctx.moveTo(234, 606);
+    ctx.arc(234, 606, 142, i * Math.PI / 4, i * Math.PI / 4 + 0.32);
+    ctx.fillStyle = CHERRY;
+    ctx.fill();
+  }
+  disc(234, 606, 100, CHOC);
+  for (let i = 0; i < 12; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 6;
+    disc(234 + Math.cos(a) * 120, 606 + Math.sin(a) * 110, 7, i % 2 ? PINK : LEMON);
+  }
   ctx.restore();
   ctx.lineWidth = 8;
-  ctx.strokeStyle = PINK;
+  ctx.strokeStyle = '#a86e48';
   ctx.stroke(field);
 
   // Walls, guides and the deflector.
@@ -298,16 +328,30 @@ function drawPlayfield(ctx, w, h) {
     disc(x, 160, 7, LEMON);
   }
 
-  // The lollipops: a white spiral on each.
-  [[184, 215, PINK], [284, 215, MINT], [234, 290, LEMON]].forEach(([x, y, colour]) => {
-    disc(x + 3, y + 4, 26, 'rgba(43,22,16,.18)');
+  // The lollipops: a pink spiral on white, and the two gumdrops by the vat.
+  [[184, 215, CREAM], [284, 215, CREAM], [234, 290, CREAM]].forEach(([x, y, colour]) => {
+    disc(x + 3, y + 4, 26, 'rgba(10,0,8,.35)');
     disc(x, y, 25, colour);
     ctx.beginPath();
     for (let i = 0; i <= 60; i++) {
       const a = i / 60 * Math.PI * 5, r = 2 + i / 60 * 20;
       if (i) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else ctx.moveTo(x, y);
     }
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.strokeStyle = PINK; ctx.lineWidth = 4.5; ctx.stroke();
+  });
+  [[336, 196, GRAPE], [358, 254, '#ff9a3c']].forEach(([x, y, colour]) => {
+    disc(x + 3, y + 4, 17, 'rgba(10,0,8,.35)');
+    disc(x, y, 16, colour);
+    disc(x - 5, y - 5, 5, 'rgba(255,255,255,.55)');
+  });
+  // The stand-ups: jelly beans on the left wall, chocolate chips by the vat.
+  [492, 518, 544].forEach((y, i) => {
+    ctx.fillStyle = [PINK, LEMON, MINT][i];
+    ctx.beginPath(); ctx.roundRect(16, y, 12, 18, 3); ctx.fill();
+  });
+  [318, 344, 370].forEach((y) => {
+    ctx.fillStyle = CHOC;
+    ctx.beginPath(); ctx.roundRect(400, y, 12, 18, 3); ctx.fill();
   });
 
   // The gummy bears.
