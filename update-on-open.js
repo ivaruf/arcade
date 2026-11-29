@@ -40,6 +40,8 @@
   var HERE = document.currentScript && document.currentScript.src;
   try {
     var SPRITE = new URL('assets/images/updating-gopher.png', HERE || location.href).href;
+    // In the arcade this file sits beside the page; in a game it is ../arcade/.
+    var IN_ARCADE = !HERE || new URL('.', HERE).href === new URL('.', location.href).href;
     var sw = navigator.serviceWorker;
     var preview = /[?&]update-preview\b/.test(location.search);
     // No controller is a first visit: there is nothing to update from.
@@ -65,8 +67,8 @@
      * quarter view, transparent) — flying left through the arcade's daytime
      * sky: he bobs and leans, clouds slide past behind him and streaks trail
      * off his scarf. The image is fetched only when an update is taken, never
-     * on an ordinary open. Its own picture, not the game's sting: the sting
-     * plays AFTER, on the new version, rather than being cut off by the reload.
+     * on an ordinary open. This is the ARCADE's update screen only: in a game
+     * the game's own sting is the update screen (show, below).
      * Canvas 2D, density capped at 2, nothing allocated per frame, one still
      * frame under prefers-reduced-motion; the words stay real DOM text.
      */
@@ -74,7 +76,7 @@
     var frame = 0;
     var dotsShown = -1;
 
-    function show() {
+    function showGopher() {
       var lang = document.documentElement.lang === 'en' ? 'en' : 'nb';
       var word = WORDS[lang].replace(/\s*[.…]+$/, '');
       curtain = document.createElement('div');
@@ -211,6 +213,51 @@
         frame = requestAnimationFrame(loop);
       }
       frame = requestAnimationFrame(loop);
+    }
+
+    /*
+     * IN A GAME, THE GAME'S OWN STING. The owner, 2026-11-29: "I wanted the
+     * game's own animation to play while updating, not the arcade's". Every
+     * game opens on a sting (#intro, hub §2) that is already playing when an
+     * update is taken, already swallows every press, and plays again from the
+     * start on the new version after the reload. So in a game this draws
+     * nothing while #intro is on screen. Only when the sting is over (or never
+     * ran: prefers-reduced-motion) and the new version is not in yet does a
+     * quiet veil dim the start screen, with the words in the game's own type,
+     * so nothing can be started under the reload. The gopher above is the
+     * arcade's alone, which has no sting of its own.
+     */
+    function show() {
+      if (IN_ARCADE) return showGopher();
+      var lang = document.documentElement.lang === 'en' ? 'en' : 'nb';
+      var word = WORDS[lang].replace(/\s*[.…]+$/, '');
+      curtain = document.createElement('div');
+      curtain.setAttribute('role', 'status');
+      curtain.setAttribute('aria-live', 'polite');
+      curtain.style.cssText =
+        'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;' +
+        'justify-content:center;background:rgba(4,7,14,.55);color:#fff;font-family:inherit;' +
+        'font-size:18px;font-weight:700;letter-spacing:.06em;white-space:pre;' +
+        'text-shadow:0 1px 3px rgba(0,0,0,.7);touch-action:none;user-select:none;' +
+        '-webkit-user-select:none;visibility:hidden';
+      curtain.textContent = WORDS[lang];
+      curtain.addEventListener('pointerdown', swallow, true);
+      window.addEventListener('keydown', swallow, true);
+      (document.body || document.documentElement).appendChild(curtain);
+      var t0 = performance.now();
+      function watch(now) {
+        if (!curtain) return;
+        // Hidden while the sting plays; a hidden veil takes no pointers, so
+        // the sting keeps its own taps (a tap skips it, as always).
+        curtain.style.visibility = document.getElementById('intro') ? 'hidden' : 'visible';
+        var dots = Math.floor((now - t0) / 400) % 4;
+        if (dots !== dotsShown) {
+          dotsShown = dots;
+          curtain.textContent = word + ' ' + '...'.slice(0, dots) + '   '.slice(dots);
+        }
+        frame = requestAnimationFrame(watch);
+      }
+      frame = requestAnimationFrame(watch);
     }
 
     function giveUp() {
