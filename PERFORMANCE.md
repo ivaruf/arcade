@@ -230,7 +230,11 @@ next island:
   approached. The full tier's shadow is crisper than before.
 - **The tier is found by watching** (since 2026-11-29, no switch in the pause
   menu): every device starts on full, and one whose slowest quarter of frames
-  runs under 28 fps goes lighter for good (`arcade.cloudnine.quality.v2`).
+  runs under 28 fps goes lighter for good (`arcade.cloudnine.quality.v2`); one
+  still under 28 once the governor has spent the resolution goes **potato**,
+  which drops the shadow pass and the glow. Sideways at phone size that halved
+  the draw calls, 566 to 263, for a 2018 Nokia that ran lighter at 17 fps.
+  The stats readout names the tier ("quality potato").
 - **The lighter tier has a resolution governor** (1.25 → 0.75, hysteresis,
   ignores boot, dives and stalls) and trimmed PBR terms that only matter with
   an environment map. StandardMaterial was rejected: up to 83% of pixels

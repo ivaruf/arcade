@@ -1,9 +1,12 @@
 /* =============================================================================
  * quality.js — how hard the sky is allowed to push the GPU.
  *
- * One scene, two budgets, and they turn down PIXELS: how many each material
- * is shaded at, how many lights reach them, how wide the blur is. That is the
- * GPU half of a frame. The CPU half — how many separate meshes the engine has
+ * One scene, three budgets. The first two turn down PIXELS: how many each
+ * material is shaded at, how many lights reach them, how wide the blur is.
+ * That is the GPU half of a frame. The third, `potato` (2026-11-29), is for a
+ * phone that is still slow once the pixels are spent, and it gives up the two
+ * extra passes instead — the shadow map and the glow — because a 2018 Nokia
+ * at 17 fps on lighter was short of draw calls, not of fill. The CPU half — how many separate meshes the engine has
  * to walk and draw — is not a tier, it is how the world is built: room.js
  * mergeStatic folds static parts into one mesh per material, which took the
  * title view from 2,541 draw calls and 10.7 ms of CPU to 797 and 4.9 ms
@@ -24,7 +27,7 @@
  * it. The owner, for every 3D scene in the hub: "auto select quality for a
  * minimum of 30fps if possible", and no quality menus. So every device starts
  * on `full`, and THE TIER WATCH below moves one that cannot hold 30 fps there
- * to `lighter` — never back — and remembers it, so a slow tablet pays for
+ * to `lighter`, and on to `potato` if that is not enough — never back — and remembers it, so a slow tablet pays for
  * finding out once (games/CLAUDE.md §10; neonfox/js/quality.js judges the
  * same way). `?q=` and `?scale=` still override it for one session,
  * unremembered, so a device can be measured without being talked into
@@ -86,8 +89,16 @@ const KEY = 'arcade.cloudnine.quality.v2';
  * is a 61% cut in fragment work against the 2x the panel would like.
  */
 export const TIERS = {
-  full: { pixels: 2, shadowTaps: 'many', lamps: true, blurKernel: 28, leanShading: false },
-  lighter: { pixels: 1.25, shadowTaps: 'one', lamps: false, blurKernel: 16, leanShading: true },
+  full: { pixels: 2, shadowTaps: 'many', lamps: true, blurKernel: 28, leanShading: false, shadows: true, glow: true },
+  lighter: { pixels: 1.25, shadowTaps: 'one', lamps: false, blurKernel: 16, leanShading: true, shadows: true, glow: true },
+  // The floor, for a device that is slow on lighter even once the governor has
+  // spent the resolution: draw calls are what it is short of, so the two extra
+  // passes go. The shadow map re-draws every caster near the gopher and the
+  // glow layer re-draws every mesh in view (it must, for depth — see apply);
+  // measured at phone size on lighter, 274 draws became 107 (2026-11-29, a
+  // 2018 Nokia was at 17 fps). Everything is still there, unshadowed and
+  // without bloom; the neon keeps its emissive colour.
+  potato: { pixels: 1, shadowTaps: 'one', lamps: false, blurKernel: 16, leanShading: true, shadows: false, glow: false },
 };
 
 const params = new URLSearchParams(location.search);
@@ -160,7 +171,15 @@ export function apply({ engine, shadows, lamps = [], glow }) {
   // The neon is emissive rather than lights, so the room keeps its colour.
   for (const lamp of lamps) lamp.setEnabled(s.lamps);
 
-  if (glow) glow.blurKernelSize = s.blurKernel;
+  // shadowEnabled on the light, not an empty caster list: off, Babylon skips
+  // the shadow pass AND rebuilds the materials without the shadow lookup, so
+  // the per-pixel cost goes with the draw calls (setTier re-freezes them).
+  if (shadows) shadows.getLight().shadowEnabled = s.shadows;
+
+  if (glow) {
+    glow.blurKernelSize = s.blurKernel;
+    glow.isEnabled = s.glow;
+  }
 }
 
 /**
@@ -292,7 +311,7 @@ const gov = {
 };
 
 /** Whether the governor may touch the resolution at all, right now. */
-const governing = () => gov.engine && current === 'lighter' &&
+const governing = () => gov.engine && current !== 'full' &&
   !Number.isFinite(forcedScale) && params.get('gov') !== '0';
 
 function resetGovernor(now) {
@@ -379,21 +398,30 @@ function judge(share, mean, now) {
 }
 
 /* -----------------------------------------------------------------------
- * THE TIER WATCH (full tier only). One question, asked of settled frames:
+ * THE TIER WATCH (full and lighter). One question, asked of settled frames:
  * does this device hold 30 fps? Each WATCH_MS window is judged by its slowest
  * quarter — the 75th-percentile frame — which one hitch cannot move and a
  * steady stutter can, against a line a little UNDER 30 fps, so a device that
  * paces the page at exactly 30 (iOS Low Power Mode, a battery saver) is not
- * read as struggling. Below it, the sky goes `lighter`, once, for good on
- * this device; the governor above then has the resolution to work with.
- * The same holds as the governor's: boot, a dive, a long gap.
+ * read as struggling. Below it on `full`, the sky goes `lighter` and the
+ * governor above gets the resolution to work with. On `lighter` it judges only
+ * once that resolution is spent (resolutionSpent), and below the line then
+ * goes `potato`: no shadow pass, no glow. Each step once, for good on this
+ * device. The same holds as the governor's: boot, a dive, a long gap.
  * -------------------------------------------------------------------- */
 const WATCH_MS = 2500;
 const LINE_MS = 1000 / 28;
 const watch = { times: new Float32Array(1024), count: 0, spent: 0 };
 
-const watching = () => gov.targets && current === 'full' && !forcedTier &&
+const NEXT = { full: 'lighter', lighter: 'potato' };
+const watching = () => gov.targets && NEXT[current] && !forcedTier &&
   !Number.isFinite(forcedScale) && params.get('gov') !== '0';
+
+/** On lighter the resolution goes first; the tier only once it has nothing
+ *  left to give: at the bottom rung, or the next rung down known not to help
+ *  (the governor's no-gain rule, which is how a draw-bound frame shows). */
+const resolutionSpent = (now) => gov.rung === gov.ladder.length - 1 ||
+  (gov.noGainRung === gov.rung + 1 && now < gov.noGainUntil);
 
 // A second, not the governor's GAP_MS: on the device this watch exists for, a
 // frame can take 300 ms, and a quarter-second line read every one of them as
@@ -401,9 +429,9 @@ const watching = () => gov.targets && current === 'full' && !forcedTier &&
 // SwiftShader at 4 fps, 2026-11-29). Longer than a second is a pause.
 const WATCH_GAP_MS = 1000;
 
-function watchFull(gap, now) {
+function watchTier(gap, now) {
   if (gap > WATCH_GAP_MS) openWindow(now, SETTLE_MS);
-  if (gap > WATCH_GAP_MS || now < gov.holdUntil) {
+  if (gap > WATCH_GAP_MS || now < gov.holdUntil || (current === 'lighter' && !resolutionSpent(now))) {
     watch.count = watch.spent = 0;
     return;
   }
@@ -413,15 +441,16 @@ function watchFull(gap, now) {
   const slow = watch.times.subarray(0, watch.count).sort()[Math.floor(watch.count * 0.75)];
   watch.count = watch.spent = 0;
   if (slow <= LINE_MS) return;
-  console.info(`arcade: sky detail down to lighter (slowest quarter of frames ${Math.round(slow)} ms)`);
-  setTier('lighter', gov.targets);
+  const next = NEXT[current];
+  console.info(`arcade: sky detail down to ${next} (slowest quarter of frames ${Math.round(slow)} ms)`);
+  setTier(next, gov.targets);
 }
 
 function onFrame() {
   const now = performance.now();
   const gap = now - gov.last;
   gov.last = now;
-  if (watching()) return watchFull(gap, now);
+  if (watching()) watchTier(gap, now);
   if (!governing()) return;
   // A long gap is the tab coming back or the loop restarting: not a slow frame.
   if (gap > GAP_MS) { openWindow(now, SETTLE_MS); return; }
@@ -539,7 +568,7 @@ function buildStats({ engine, scene }) {
       `${n ? (1000 * n / sum).toFixed(0) : '–'} fps   ${at(0.5)} / ${at(0.95)} ms p50/p95\n` +
       `cpu ${inst.frameTimeCounter.lastSecAverage.toFixed(1)} ms   draws ${inst.drawCallsCounter.current}   ` +
       `active ${scene.getActiveMeshes().length}\n` +
-      `${current}  ${px.toFixed(2)}x` +
+      `quality ${current}${forcedTier ? ' (?q)' : ''}  ${px.toFixed(2)}x` +
       (Number.isFinite(forcedScale) ? ' (?scale)' : governing()
         ? `  governed, low ${Number.isFinite(gov.lowest) ? gov.lowest.toFixed(2) : px.toFixed(2)}x` : '');
   }, 500);
