@@ -1468,3 +1468,34 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
   .takeaway-actions { grid-area:actions; align-self:end; }
   .takeaway-actions > button { padding:9px 12px; min-height:38px; }
 }
+
+/* ---------- the welcome card on a phone held sideways ----------
+   One column of name, tagline, blurb, way in, language and the installed
+   app's skip switch is 360px tall, and a sideways phone is 300-390: on the
+   owner's (2026-11-29) the card ran past the top and the bottom of the screen.
+   The pause menu's answer, laid over the same markup BY GRID AREA: the words
+   on the left, everything you press on the right. Portrait and every taller
+   screen are untouched. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .card.title {
+    width: min(680px, calc(100vw - 32px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "sign  walk"
+      "sub   lang"
+      "blurb offer"
+      "blurb skip";
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 26px;
+    row-gap: 8px;
+    align-items: center;
+  }
+  .title > .sign { grid-area: sign; font-size: clamp(22px, 4.6vw, 32px); }
+  .title > .sub { grid-area: sub; margin: 0; align-self: start; }
+  .title > .blurb { grid-area: blurb; margin: 4px 0 0; align-self: start; font-size: 14px; }
+  .title > #walk-in { grid-area: walk; margin: 0; }
+  .title > .lang-row { grid-area: lang; margin: 0; }
+  .title > .offer { grid-area: offer; margin: 0; }
+  .title > .skip-next { grid-area: skip; margin: 0 auto; align-self: start; }
+}
