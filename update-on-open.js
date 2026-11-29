@@ -53,18 +53,21 @@
     }
 
     /*
-     * THE DELIVERY. A spinner said "wait"; the owner wanted something to watch
-     * ("the oppdaterer spinner is boring"). So Gopher Cloud delivers the new
-     * version: a cloud bobbing in the arcade's evening sky with a honey parcel,
-     * tied in mint ribbon, swinging under it on a string, sparkles shaken off
-     * it and stars coming out. Its own drawing, not the game's sting: the
-     * sting is what plays AFTER, on the new version, and cutting it off with
-     * the reload and starting it again would look like a fault.
+     * THE GOPHER, FLYING. A spinner said "wait"; the owner wanted something to
+     * watch, and then wanted it to be the arcade's own: "the gopher flying a
+     * bit on his cloud, low fidelity". So the scarf gopher from the sky
+     * (assets/3d/gopher-scarf-cloud.glb, its colours taken from that file)
+     * sits in his cloud in a daytime sky, sways and banks, his scarf tails
+     * streaming behind, while smaller clouds and speed streaks slide past so
+     * it reads as flight. Drawn flat with an ink outline, like a sticker.
+     * Its own drawing, not the game's sting: the sting plays AFTER, on the
+     * new version, rather than being cut off by the reload and started again.
      * Canvas 2D, density capped at 2, nothing allocated per frame, one still
      * frame under prefers-reduced-motion. The words stay real DOM text, for a
      * screen reader.
      */
-    var STARS = 46, SPARKS = 16;
+    var CLOUDS = 7, STREAKS = 10;
+    var FUR = '#f7f3e9', WARM = '#e9e0cf', SCARF = '#222529', EAR = '#e2c7c1', INK = '#2b3446';
     var frame = 0;
     var dotsShown = -1;
 
@@ -75,15 +78,15 @@
       curtain.setAttribute('role', 'status');
       curtain.setAttribute('aria-live', 'polite');
       curtain.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:#0e1122;' +
+        'position:fixed;inset:0;z-index:2147483000;background:#6fa3e8;' +
         'touch-action:none;user-select:none;-webkit-user-select:none';
       var canvas = document.createElement('canvas');
       canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
       var text = document.createElement('div');
       text.style.cssText =
-        'position:absolute;left:0;right:0;text-align:center;color:#eef2ee;' +
-        'font:600 18px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.06em;' +
-        'white-space:pre;text-shadow:0 0 14px rgba(18,217,184,.55)';
+        'position:absolute;left:0;right:0;text-align:center;color:#fff;' +
+        'font:700 18px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.06em;' +
+        'white-space:pre;text-shadow:0 1px 2px rgba(20,40,80,.55),0 0 12px rgba(20,40,80,.35)';
       text.textContent = WORDS[lang];
       curtain.appendChild(canvas);
       curtain.appendChild(text);
@@ -93,125 +96,179 @@
 
       var ctx = canvas.getContext('2d');
       if (!ctx) return;
-      var w = 0, h = 0, dpr = 1;
+      var w = 0, h = 0, dpr = 1, k = 1;
       function size() {
         dpr = Math.min(2, window.devicePixelRatio || 1);
         w = window.innerWidth;
         h = window.innerHeight;
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
-        // The words hang just under the parcel's lowest swing, whatever the shape of the screen.
-        var k = Math.max(0.7, Math.min(1.6, Math.min(w, h) / 420));
-        text.style.top = Math.round(h * 0.4 + 140 * k) + 'px';
+        k = Math.max(0.75, Math.min(1.7, Math.min(w, h) / 380));
+        // The words ride just under the cloud, whatever the shape of the screen.
+        text.style.top = Math.round(h * 0.44 + 62 * k) + 'px';
       }
       size();
       window.addEventListener('resize', size);
-      // A fixed scatter, made once: x, y (0..1), size, twinkle phase.
-      var seed = 7;
+      var seed = 11;
       function rnd() {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       }
-      var stars = new Float32Array(STARS * 4);
-      for (var i = 0; i < STARS; i++) {
-        stars[i * 4] = rnd();
-        stars[i * 4 + 1] = rnd() * 0.62;
-        stars[i * 4 + 2] = 0.6 + rnd() * 1.4;
-        stars[i * 4 + 3] = rnd() * 6.28;
+      // Passing clouds: x (0..1), y (0..1), scale, speed. Made once.
+      var clouds = new Float32Array(CLOUDS * 4);
+      for (var i = 0; i < CLOUDS; i++) {
+        clouds[i * 4] = rnd();
+        clouds[i * 4 + 1] = 0.08 + rnd() * 0.84;
+        clouds[i * 4 + 2] = 0.45 + rnd() * 0.75;
+        clouds[i * 4 + 3] = 0.05 + rnd() * 0.07;
       }
-      // Sparks: x, y, fall speed, life (0 = free).
-      var sparks = new Float32Array(SPARKS * 4);
-      var next = 0, last = 0;
-      var PUFFS = [[-46, 6, 26], [-20, -10, 32], [14, -16, 36], [44, 0, 27], [0, 10, 30], [-30, 14, 22], [30, 14, 24]];
+      // Speed streaks: x, y, length, life.
+      var streaks = new Float32Array(STREAKS * 4);
+      var nextStreak = 0, lastStreak = 0;
+      var PUFFS = [[-46, 6, 26], [-20, -8, 30], [14, -12, 33], [44, 2, 26], [0, 12, 30], [-30, 15, 22], [30, 15, 24]];
 
-      function puffs(cx, cy, k, dy, grow, fill) {
+      function puffs(cx, cy, s, dy, grow, fill) {
         ctx.fillStyle = fill;
         ctx.beginPath();
         for (var p = 0; p < PUFFS.length; p++) {
-          var q = PUFFS[p], r = (q[2] + grow) * k;
-          ctx.moveTo(cx + q[0] * k + r, cy + (q[1] + dy) * k);
-          ctx.arc(cx + q[0] * k, cy + (q[1] + dy) * k, r, 0, 6.2832);
+          var q = PUFFS[p], r = (q[2] + grow) * s;
+          ctx.moveTo(cx + q[0] * s + r, cy + (q[1] + dy) * s);
+          ctx.arc(cx + q[0] * s, cy + (q[1] + dy) * s, r, 0, 6.2832);
         }
         ctx.fill();
       }
+      function oval(x, y, rx, ry, fill, line) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, 6.2832);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (line) ctx.stroke();
+      }
+
+      // The gopher in his cloud, drawn at the origin, facing the viewer.
+      function gopher(t) {
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = INK;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // Scarf tails first, streaming back (left) behind him, rippling.
+        for (var tail = 0; tail < 2; tail++) {
+          ctx.beginPath();
+          var y0 = -40 + tail * 5;
+          ctx.moveTo(-10, y0);
+          for (var seg = 1; seg <= 8; seg++) {
+            var x = -10 - seg * 7;
+            ctx.lineTo(x, y0 - seg * 0.8 + Math.sin(t * 9 - seg * 0.9 + tail * 1.7) * (1.2 + seg * 0.7));
+          }
+          ctx.strokeStyle = SCARF;
+          ctx.lineWidth = 6 - tail * 1.6;
+          ctx.stroke();
+        }
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = INK;
+        // Body, then the warm stripe across his back.
+        oval(0, -26, 19, 21, FUR, true);
+        oval(0, -33, 16, 4, WARM, false);
+        // Ears.
+        oval(-13, -80, 6, 6, FUR, true);
+        oval(13, -80, 6, 6, FUR, true);
+        oval(-13, -80, 3, 3, EAR, false);
+        oval(13, -80, 3, 3, EAR, false);
+        // Head.
+        oval(0, -62, 21, 19, FUR, true);
+        // Eyes, big, glancing the way he flies, with a shine.
+        var blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+        for (var e = -1; e <= 1; e += 2) {
+          ctx.beginPath();
+          ctx.ellipse(e * 8.5, -66, 7, 7 * blink, 0, 0, 6.2832);
+          ctx.fillStyle = '#fffefa';
+          ctx.fill();
+          ctx.stroke();
+          if (blink === 1) {
+            oval(e * 8.5 + 2, -65.5, 3.4, 3.6, SCARF, false);
+            oval(e * 8.5 + 3.2, -67, 1.1, 1.1, '#ffffff', false);
+          }
+        }
+        // Muzzle, nose, the two teeth, whiskers.
+        oval(0, -54, 8.5, 6, '#fffaf2', true);
+        oval(0, -57, 3.2, 2.2, '#4a3b36', false);
+        ctx.fillStyle = '#fffef8';
+        ctx.fillRect(-3.4, -50, 3.1, 4.6);
+        ctx.fillRect(0.3, -50, 3.1, 4.6);
+        ctx.strokeRect(-3.4, -50, 3.1, 4.6);
+        ctx.strokeRect(0.3, -50, 3.1, 4.6);
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (var wv = -1; wv <= 1; wv++) {
+          ctx.moveTo(-8, -55 + wv * 2.5); ctx.lineTo(-19, -56 + wv * 4.5);
+          ctx.moveTo(8, -55 + wv * 2.5); ctx.lineTo(19, -56 + wv * 4.5);
+        }
+        ctx.stroke();
+        ctx.lineWidth = 2.2;
+        // The scarf round his neck, knotted on the side the tails leave from.
+        ctx.beginPath();
+        ctx.ellipse(0, -42, 17, 5, 0, 0, 6.2832);
+        ctx.fillStyle = SCARF;
+        ctx.fill();
+        oval(-11, -40, 4.5, 4, SCARF, false);
+        // The cloud he sits in, in front of his lower half.
+        puffs(0, 4, 0.62, 6, 0, '#b8c9e0');
+        puffs(0, 4, 0.62, 0, 0, '#ffffff');
+        puffs(-4, 0, 0.5, -6, -6, 'rgba(255,255,255,.9)');
+        // Paws holding on to the cloud's edge.
+        ctx.lineWidth = 1.4;
+        oval(-14, -12, 5.5, 4.2, WARM, true);
+        oval(14, -12, 5.5, 4.2, WARM, true);
+        ctx.lineWidth = 2.2;
+      }
 
       function draw(t) {
-        var k = Math.max(0.7, Math.min(1.6, Math.min(w, h) / 420));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         var sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#060910');
-        sky.addColorStop(0.55, '#0e1122');
-        sky.addColorStop(1, '#123247');
+        sky.addColorStop(0, '#5a8fdc');
+        sky.addColorStop(1, '#bfe0ff');
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
-        // Stars coming out.
-        for (var i = 0; i < STARS; i++) {
-          var r = stars[i * 4 + 2];
-          ctx.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.7 + stars[i * 4 + 3]));
-          ctx.fillStyle = i % 7 === 0 ? '#12d9b8' : '#eef2ee';
-          ctx.fillRect(stars[i * 4] * w - r / 2, stars[i * 4 + 1] * h - r / 2, r, r);
+        // Clouds sliding past, far ones slower and paler.
+        for (var i = 0; i < CLOUDS; i++) {
+          var sc = clouds[i * 4 + 2] * k * 0.55;
+          var x = ((clouds[i * 4] - t * clouds[i * 4 + 3]) % 1.3 + 1.3) % 1.3 - 0.15;
+          ctx.globalAlpha = 0.35 + clouds[i * 4 + 2] * 0.4;
+          puffs(x * w, clouds[i * 4 + 1] * h, sc, 0, 0, '#ffffff');
         }
         ctx.globalAlpha = 1;
-        var cx = w / 2, cy = h * 0.4 + Math.sin(t * 1.6) * 7 * k;
-        // A soft mint glow behind the cloud: the arcade's neon.
-        var halo = ctx.createRadialGradient(cx, cy, 10 * k, cx, cy, 150 * k);
-        halo.addColorStop(0, 'rgba(18,217,184,.22)');
-        halo.addColorStop(1, 'rgba(18,217,184,0)');
-        ctx.fillStyle = halo;
-        ctx.fillRect(cx - 160 * k, cy - 160 * k, 320 * k, 320 * k);
-        // The parcel on its string, swinging from under the cloud.
-        var swing = Math.sin(t * 2.3) * 0.2;
-        var ax = cx, ay = cy + 30 * k, len = 58 * k;
-        var px = ax + Math.sin(swing) * len, py = ay + Math.cos(swing) * len;
-        ctx.strokeStyle = 'rgba(238,242,238,.7)';
-        ctx.lineWidth = 1.5 * k;
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.quadraticCurveTo(ax + Math.sin(swing) * len * 0.5 + 3 * k, ay + len * 0.5, px, py);
-        ctx.stroke();
-        var b = 34 * k;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(-swing * 0.8);
-        ctx.fillStyle = '#c96f08';
-        ctx.fillRect(-b / 2 + 3 * k, 3 * k, b, b); // its shaded side
-        ctx.fillStyle = '#fa9110';
-        ctx.fillRect(-b / 2, 0, b, b);
-        ctx.fillStyle = 'rgba(255,255,255,.28)';
-        ctx.fillRect(-b / 2, 0, b, 6 * k); // the lit top
-        ctx.fillStyle = '#12d9b8';
-        ctx.fillRect(-4 * k, 0, 8 * k, b);
-        ctx.fillRect(-b / 2, b / 2 - 4 * k, b, 8 * k);
-        ctx.beginPath(); // the bow
-        ctx.ellipse(-7 * k, -3 * k, 8 * k, 5 * k, -0.5, 0, 6.2832);
-        ctx.ellipse(7 * k, -3 * k, 8 * k, 5 * k, 0.5, 0, 6.2832);
-        ctx.fill();
-        ctx.restore();
-        // The cloud: underside, body, sunlit tops.
-        puffs(cx, cy, k, 6, 0, '#8fa3bd');
-        puffs(cx, cy, k, 0, 0, '#dfe6ef');
-        puffs(cx - 6 * k, cy - 6 * k, k * 0.82, -4, -6, 'rgba(255,255,255,.75)');
-        // Sparks shaken off the parcel as it swings.
-        if (t - last > 0.14) {
-          last = t;
-          var s = next++ % SPARKS;
-          sparks[s * 4] = px + (rnd() - 0.5) * b;
-          sparks[s * 4 + 1] = py + b + 4 * k;
-          sparks[s * 4 + 2] = (18 + rnd() * 22) * k;
-          sparks[s * 4 + 3] = 1;
+        var cx = w / 2 + Math.sin(t * 0.9) * Math.min(w * 0.08, 60 * k);
+        var cy = h * 0.44 + Math.sin(t * 1.8) * 7 * k;
+        // Speed streaks behind him.
+        if (t - lastStreak > 0.22) {
+          lastStreak = t;
+          var n = nextStreak++ % STREAKS;
+          streaks[n * 4] = cx - 60 * k;
+          streaks[n * 4 + 1] = cy + (rnd() - 0.6) * 70 * k;
+          streaks[n * 4 + 2] = (18 + rnd() * 26) * k;
+          streaks[n * 4 + 3] = 1;
         }
-        for (var j = 0; j < SPARKS; j++) {
-          var life = sparks[j * 4 + 3];
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.4 * k;
+        for (var j = 0; j < STREAKS; j++) {
+          var life = streaks[j * 4 + 3];
           if (life <= 0) continue;
-          sparks[j * 4 + 1] += sparks[j * 4 + 2] / 60;
-          sparks[j * 4 + 3] = life - 1 / 70;
-          ctx.globalAlpha = Math.max(0, life);
-          ctx.fillStyle = j % 2 ? '#12d9b8' : '#fa9110';
-          var sx = sparks[j * 4], sy = sparks[j * 4 + 1], sr = 3 * k * life;
-          ctx.fillRect(sx - sr, sy - sr / 4, sr * 2, sr / 2);
-          ctx.fillRect(sx - sr / 4, sy - sr, sr / 2, sr * 2);
+          streaks[j * 4] -= 3.2 * k;
+          streaks[j * 4 + 3] = life - 1 / 40;
+          ctx.globalAlpha = Math.max(0, life) * 0.7;
+          ctx.beginPath();
+          ctx.moveTo(streaks[j * 4], streaks[j * 4 + 1]);
+          ctx.lineTo(streaks[j * 4] - streaks[j * 4 + 2], streaks[j * 4 + 1]);
+          ctx.stroke();
         }
         ctx.globalAlpha = 1;
+        // Him, banking into the sway.
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.cos(t * 0.9) * 0.07);
+        ctx.scale(k * 1.25, k * 1.25);
+        gopher(t);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         var dots = Math.floor(t * 2.5) % 4;
         if (dots !== dotsShown) {
           dotsShown = dots;
@@ -220,7 +277,7 @@
       }
 
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (still) return draw(1.1);
+      if (still) return draw(1.3);
       var t0 = performance.now();
       function loop(now) {
         if (!curtain) return;
