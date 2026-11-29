@@ -30,6 +30,10 @@ argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 OUT_GLB = None
 OUT_BLEND = None
 RENDER_PREFIX = None
+# --sprite PATH renders one view with a transparent background and no floor:
+# the image arcade/update-on-open.js flies while a game updates (2026-11-29).
+SPRITE = None
+SPRITE_VIEW = "front34"
 VARIANT = "plain"
 
 i = 0
@@ -45,6 +49,12 @@ while i < len(argv):
         i += 2
     elif argv[i] == "--render":
         RENDER_PREFIX = argv[i + 1]
+        i += 2
+    elif argv[i] == "--sprite":
+        SPRITE = argv[i + 1]
+        i += 2
+    elif argv[i] == "--sprite-view":
+        SPRITE_VIEW = argv[i + 1]
         i += 2
     else:
         i += 1
@@ -582,14 +592,28 @@ if OUT_GLB:
 # Preview renders
 # -----------------------------------------------------------------------------
 
-if RENDER_PREFIX:
+if RENDER_PREFIX or SPRITE:
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 700
-    scene.render.resolution_y = 700
+    scene.render.resolution_x = 600 if SPRITE else 700
+    scene.render.resolution_y = 600 if SPRITE else 700
+    if SPRITE:
+        # Cropped to the gopher and his cloud in the three-quarter view, with a
+        # little air: about 330 x 360, small enough to fetch during an update.
+        scene.render.use_border = True
+        scene.render.use_crop_to_border = True
+        scene.render.border_min_x, scene.render.border_max_x = 0.24, 0.79
+        scene.render.border_min_y, scene.render.border_max_y = 0.20, 0.80
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
-    scene.render.film_transparent = False
-    scene.view_settings.look = "Medium High Contrast"
+    scene.render.image_settings.color_mode = "RGBA" if SPRITE else "RGB"
+    scene.render.film_transparent = bool(SPRITE)
+    # Blender 4 named it plainly; Blender 5 prefixes the AgX family. Either will do.
+    for look in ("Medium High Contrast", "AgX - Medium High Contrast"):
+        try:
+            scene.view_settings.look = look
+            break
+        except TypeError:
+            pass
 
     world = bpy.data.worlds.new("PreviewWorld")
     scene.world = world
@@ -598,11 +622,12 @@ if RENDER_PREFIX:
     background.inputs["Color"].default_value = (0.64, 0.69, 0.76, 1.0)
     background.inputs["Strength"].default_value = 0.75
 
-    floor_mat = material("PreviewFloor", (0.70, 0.74, 0.79), 0.95)
-    bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, -0.002))
-    floor = bpy.context.active_object
-    floor.name = "PreviewFloor"
-    floor.data.materials.append(floor_mat)
+    if not SPRITE:
+        floor_mat = material("PreviewFloor", (0.70, 0.74, 0.79), 0.95)
+        bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, -0.002))
+        floor = bpy.context.active_object
+        floor.name = "PreviewFloor"
+        floor.data.materials.append(floor_mat)
 
     sun_data = bpy.data.lights.new("PreviewSun", type="SUN")
     sun_data.energy = 3.2
@@ -650,11 +675,13 @@ if RENDER_PREFIX:
         "side": Vector((distance, -0.05, 0.94 + RIDER_LIFT * 0.45)),
         "back34": Vector((-1.65, distance, 1.20 + RIDER_LIFT * 0.45)),
     }
+    if SPRITE:
+        views = {SPRITE_VIEW: views[SPRITE_VIEW]}
     for view_name, position in views.items():
         camera.location = position
         camera.rotation_euler = (target - position).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.abspath(
-            f"{RENDER_PREFIX}-{view_name}.png"
+            SPRITE if SPRITE else f"{RENDER_PREFIX}-{view_name}.png"
         )
         bpy.ops.render.render(write_still=True)
         print("SCARF_GOPHER_RENDERED", scene.render.filepath)
