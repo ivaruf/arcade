@@ -313,8 +313,10 @@ collision box, so `js/room.js` lost only the `HOME` constant. No playtest.
 smooth on an S23 and choppy on an iPad 8. The geometry was not why: with no
 textures anywhere, the cost is pixels shaded times lights reaching them. The
 lighter tier renders at 1.25× rather than 2×, drops the two point lamps, and
-filters the shadow with one tap instead of many. Touch starts there; the pause
-menu overrides it live. Confirmed fillrate-bound on the iPad, which is the good
+filters the shadow with one tap instead of many. Touch started there and a
+pause-menu switch overrode it live until 2026-11-29; now every device starts on
+full and moves there by itself, for good, if it cannot hold 30 fps (quality.js,
+the tier watch). Confirmed fillrate-bound on the iPad, which is the good
 answer — the model's draw calls were not the limit.
 
 A first attempt also restricted the glow layer to emissive meshes and was

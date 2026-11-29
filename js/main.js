@@ -151,7 +151,6 @@ const ui = {
   volSfxVal: $('vol-sfx-val'),
   soundNote: $('sound-note'),
   soundMuted: $('sound-muted'),
-  quality: $('quality'),
   stats: $('stats'),
   touch: $('touch'),
   cabinet: $('cabinet'),
@@ -1549,27 +1548,9 @@ ui.volSfx.addEventListener('change', () => {
   if (sfx.sfxLevel() > 0) sfx.click();
 });
 
-/**
- * How hard the sky pushes. It lives in the pause menu rather than the HUD
- * because it is set once and then never thought about again, and because a
- * frame rate is the one thing a player can judge for themselves — so this is
- * a switch to feel the difference with, not a number to be told.
- */
-const paintQuality = () => {
-  const lighter = quality.tier() === 'lighter';
-  ui.quality.textContent = quality.probing()
-    ? t('quality.probe', Math.round(quality.pixels() * 100) / 100)
-    : `${t('quality.label')}: ${t(lighter ? 'quality.lighter' : 'quality.full')}`;
-  ui.quality.setAttribute('aria-pressed', String(!lighter));
-  ui.quality.disabled = quality.probing();
-};
-paintQuality();
-
-ui.quality.addEventListener('click', () => {
-  quality.setTier(quality.tier() === 'lighter' ? 'full' : 'lighter', knobs);
-  paintQuality();
-  sfx.click();
-});
+/* How hard the sky pushes is no longer a switch here: quality.js finds it by
+ * watching the frame rate (since 2026-11-29), so the pause menu has nothing
+ * to offer about it. Stats below still show what it settled on. */
 
 /** The stats readout's switch (quality.js owns the readout itself). */
 const paintStats = () => {
@@ -1599,7 +1580,6 @@ bindLangButtons(() => {
 });
 document.addEventListener('arcade:lang', () => {
   paintAudio();
-  paintQuality();
   paintStats();
   paintToggle(ui.welcome, 'welcome.label', welcomeWanted());
   // The callout writes only on change, so forget what it last wrote and the

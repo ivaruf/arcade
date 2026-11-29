@@ -16,14 +16,19 @@
  * meshes to find the fifty that are actually neon. Everything is still there.
  *
  * Every knob here is live. Nothing needs a reload, which matters because the
- * only way to set this is the pause menu, and a launcher that reloaded itself
- * would take the game running in the iframe with it.
+ * tier changes by itself mid-visit, and a launcher that reloaded itself would
+ * take the game running in the iframe with it.
  *
- * The tier is a choice, not a verdict. Touch starts on `lighter` because that
- * is the safe guess and a tablet is the common case; the pause menu overrides
- * it and the choice is remembered. `?q=` and `?scale=` override it again for
- * one session, unremembered, so a device can be measured without being talked
- * into anything — which is the whole point of a probe.
+ * THE TIER IS FOUND BY WATCHING (since 2026-11-29). It was a choice: touch
+ * started on `lighter` as the safe guess and a switch in the pause menu set
+ * it. The owner, for every 3D scene in the hub: "auto select quality for a
+ * minimum of 30fps if possible", and no quality menus. So every device starts
+ * on `full`, and THE TIER WATCH below moves one that cannot hold 30 fps there
+ * to `lighter` — never back — and remembers it, so a slow tablet pays for
+ * finding out once (games/CLAUDE.md §10; neonfox/js/quality.js judges the
+ * same way). `?q=` and `?scale=` still override it for one session,
+ * unremembered, so a device can be measured without being talked into
+ * anything — which is the whole point of a probe.
  *
  * THE GOVERNOR (lighter tier only). A tier is a guess made once; a frame rate
  * is a fact measured sixty times a second. So on `lighter` the resolution is
@@ -67,7 +72,10 @@
 
 import { IS_TOUCH } from './controls.js';
 
-const KEY = 'arcade.cloudnine.quality.v1';
+// v2 because v1 holds a CHOICE from the pause-menu switch that is gone: read
+// as a verdict it would keep anyone who once chose `lighter` there for good,
+// since the watch only ever steps down. v1 is left where it is (hub §6).
+const KEY = 'arcade.cloudnine.quality.v2';
 
 /**
  * `pixels` is a multiplier on CSS pixels, capped by the real device ratio —
@@ -95,7 +103,7 @@ const forcedTier = TIERS[params.get('q')] ? params.get('q') : null;
  */
 const forcedScale = Number.parseFloat(params.get('scale'));
 
-let current = forcedTier || stored() || (IS_TOUCH ? 'lighter' : 'full');
+let current = forcedTier || stored() || 'full';
 
 function stored() {
   try {
@@ -108,9 +116,6 @@ function stored() {
 
 export const tier = () => current;
 export const settings = () => TIERS[current];
-
-/** True while a URL parameter is in charge, so the menu can say so. */
-export const probing = () => Boolean(forcedTier) || Number.isFinite(forcedScale);
 
 /** The backbuffer multiplier actually in force, probe and governor included. */
 export function pixels() {
@@ -271,6 +276,7 @@ const NO_GAIN_MS = 60000;    // how long a step that did not help stays forbidde
 
 const gov = {
   engine: null,
+  targets: null,       // every knob, for the tier watch's setTier
   cap: Infinity,       // the multiplier ceiling in force; Infinity = untouched
   rung: 0,             // index into the device's own ladder
   ladder: [1],
@@ -372,10 +378,50 @@ function judge(share, mean, now) {
   }
 }
 
+/* -----------------------------------------------------------------------
+ * THE TIER WATCH (full tier only). One question, asked of settled frames:
+ * does this device hold 30 fps? Each WATCH_MS window is judged by its slowest
+ * quarter — the 75th-percentile frame — which one hitch cannot move and a
+ * steady stutter can, against a line a little UNDER 30 fps, so a device that
+ * paces the page at exactly 30 (iOS Low Power Mode, a battery saver) is not
+ * read as struggling. Below it, the sky goes `lighter`, once, for good on
+ * this device; the governor above then has the resolution to work with.
+ * The same holds as the governor's: boot, a dive, a long gap.
+ * -------------------------------------------------------------------- */
+const WATCH_MS = 2500;
+const LINE_MS = 1000 / 28;
+const watch = { times: new Float32Array(1024), count: 0, spent: 0 };
+
+const watching = () => gov.targets && current === 'full' && !forcedTier &&
+  !Number.isFinite(forcedScale) && params.get('gov') !== '0';
+
+// A second, not the governor's GAP_MS: on the device this watch exists for, a
+// frame can take 300 ms, and a quarter-second line read every one of them as
+// the tab coming back, so the watch never judged anything (found on
+// SwiftShader at 4 fps, 2026-11-29). Longer than a second is a pause.
+const WATCH_GAP_MS = 1000;
+
+function watchFull(gap, now) {
+  if (gap > WATCH_GAP_MS) openWindow(now, SETTLE_MS);
+  if (gap > WATCH_GAP_MS || now < gov.holdUntil) {
+    watch.count = watch.spent = 0;
+    return;
+  }
+  if (watch.count < watch.times.length) watch.times[watch.count++] = gap;
+  watch.spent += gap;
+  if (watch.spent < WATCH_MS) return;
+  const slow = watch.times.subarray(0, watch.count).sort()[Math.floor(watch.count * 0.75)];
+  watch.count = watch.spent = 0;
+  if (slow <= LINE_MS) return;
+  console.info(`arcade: sky detail down to lighter (slowest quarter of frames ${Math.round(slow)} ms)`);
+  setTier('lighter', gov.targets);
+}
+
 function onFrame() {
   const now = performance.now();
   const gap = now - gov.last;
   gov.last = now;
+  if (watching()) return watchFull(gap, now);
   if (!governing()) return;
   // A long gap is the tab coming back or the loop restarting: not a slow frame.
   if (gap > GAP_MS) { openWindow(now, SETTLE_MS); return; }
@@ -393,14 +439,16 @@ function onFrame() {
 }
 
 /**
- * Start watching frames. Called once by main.js after the first apply();
- * costs one timestamp a frame, and nothing at all to the frame on `full`.
+ * Start watching frames. Called once by main.js after the first apply(), with
+ * the same knobs, which the tier watch hands to setTier. Costs one timestamp a
+ * frame, and on `full` one number into a buffer.
  */
-export function govern({ engine }) {
+export function govern(targets) {
   if (gov.engine) return;
-  gov.engine = engine;
+  gov.engine = targets.engine;
+  gov.targets = targets;
   resetGovernor(performance.now());
-  engine.onBeginFrameObservable.add(onFrame);
+  targets.engine.onBeginFrameObservable.add(onFrame);
 }
 
 /** Stop judging for a while — a camera dive is not the GPU's fault. */

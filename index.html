@@ -346,16 +346,12 @@
     <p id="sound-note" class="board-note">MUSIKK er arkadens egen melodi · EFFEKTER er alt rundt deg — mynter, skritt og andres maskiner</p>
     <p id="sound-muted" class="board-muted" data-i18n="sound.muted" hidden>Lyden er slått av i hjørnet. Flytt en glidebryter, eller trykk på høyttaleren igjen, for å få lyden tilbake.</p>
   </div>
-  <!-- Set once on an older tablet and then forgotten, which is exactly why it
-       is behind the pause menu and not on the HUD. js/quality.js writes the
-       label; a ?scale= probe takes the button over and says so. -->
-  <!-- Two settings switches side by side, one pair, the same size (hub §2,
-       "things line up"), so adding the second cost the sideways phone no
-       height. Stats: fps, frame times and draw calls in the top left, for
-       judging an older device by eye; remembered, and ?perf=1 turns it on for
-       one visit. -->
+  <!-- Stats: fps, frame times and draw calls in the top left, for judging an
+       older device by eye; remembered, and ?perf=1 turns it on for one visit.
+       It shared this row with a graphics switch until 2026-11-29, when the
+       sky's detail became something js/quality.js finds by watching the frame
+       rate rather than something anybody sets. -->
   <div class="pause-pair">
-    <button id="quality" class="ghost" type="button" aria-pressed="true">Grafikk: full</button>
     <button id="stats" class="ghost" type="button" aria-pressed="false">Ytelse: av</button>
   </div>
   <!-- Waving the title card's offer away must not delete the feature, so this

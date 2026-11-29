@@ -256,9 +256,10 @@ kbd {
 
 /* Sky detail and Stats: peers, so one grid, equal columns, and the pair keeps
    the single button's margin so the column's rhythm does not change. */
+/* One switch since the graphics one went (2026-11-29), so one full column. */
 .pause-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-top: 10px;
 }
