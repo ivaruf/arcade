@@ -9,6 +9,7 @@ import { createGeometryPongIsland } from './geometrypong.js';
 import { createHeistIsland } from './heist.js';
 import { createStarswingIsland } from './starswing.js';
 import { createSugarflipIsland } from './sugarflip.js';
+import { createOrdhagenIsland } from './ordhagen.js';
 import { createSpectaclesIsland } from './spectacles.js';
 
 /* =============================================================================
@@ -78,6 +79,11 @@ export const PLATFORMS = [
   // the title shot, which looks straight at the aquarium, and to keep the
   // aquarium out of its own view.
   { id: 'sugarflip', name: 'The candy factory', x: [-5.5, 5.5], z: [-25.5, -14.5], y: 12 },
+  // A cottage garden in a terracotta flowerpot (js/ordhagen.js), ten and a
+  // half metres over the neon arena: the northwest's upper island, and the
+  // last of the low ones to get one. High enough that the pot's saucer
+  // clears the fox race's glass roof and the arena's own name board.
+  { id: 'ordhagen', name: 'The word garden', x: [-25, -13], z: [-24, -12], y: 12.5 },
   { id: 'neonfox', name: 'The neon arena', x: [-25, -13], z: [-24, -12], y: 2 },
   { id: 'lobbots', name: 'The proving ground', x: [-25, -13], z: [12, 24], y: .5 },
   { id: 'welcome', name: 'The welcome cloud', x: [-6, 6], z: [-5, 5], y: 0 },
@@ -113,6 +119,7 @@ export const BEACONS = {
   heist: { x: -27.7, y: 11, z: 6.7, top: 5.2 },
   starswing: { x: 25.7, y: 13, z: -5.7, top: 5.2 },
   sugarflip: { x: 4.9, y: 12, z: -24.9, top: 5.2 },
+  ordhagen: { x: -13.45, y: 12.5, z: -23.55, top: 5.2 },
   lobbots: { x: -24.5, y: .5, z: 18, top: 5.2 },
   neonfox: { x: -24.5, y: 2, z: -18, top: 5.4 },
   dam: { x: 23, y: 1, z: -18, top: 5.0 },
@@ -136,6 +143,7 @@ export const PLACEMENT = {
   heist: 'heist',
   starswing: 'starswing',
   sugarflip: 'sugarflip',
+  ordhagen: 'ordhagen',
   lobbots: 'lobbots',
   neonfox: 'neonfox',
   maxgear: 'race',
@@ -172,6 +180,10 @@ export const SLOTS = {
   // lollipop and the conveyor: land on the hub side and it is right there,
   // the backglass lit toward you and the factory behind it.
   sugarflip: [{ x: -.6, z: -19.4, yaw: 0 }],
+  // Land on the hub corner, follow the stepping stones past the planter,
+  // and play at the back of the lawn, the hollyhocks and the hedge behind
+  // the machine. West of it is clear for the take-home machine.
+  ordhagen: [{ x: -15.6, z: -21.0, yaw: 0 }],
   lobbots: [{ x: -22, z: 18, yaw: Math.PI / 2 }],
   neonfox: [{ x: -22, z: -18, yaw: Math.PI / 2 }],
   // Enter from the southwest, pass the reservoir on the right, then play.
@@ -636,7 +648,7 @@ export async function buildWorld(scene) {
   // their full bounds, not their centres: Drifting cloud.007 reaches into the
   // sign even though its centre sits outside the deck. Keep this at load time
   // too so an older cached cloud-world.glb cannot obscure a newly added island.
-  const newIslands = PLATFORMS.filter((p) => ['lobbots', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'sugarflip', 'spectacles'].includes(p.id));
+  const newIslands = PLATFORMS.filter((p) => ['lobbots', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'sugarflip', 'ordhagen', 'spectacles'].includes(p.id));
   for (const mesh of held.meshes) {
     if (!/^(Near cloud|Drifting cloud)/.test(mesh.name)) continue;
     mesh.computeWorldMatrix(true);
@@ -726,6 +738,13 @@ export async function buildWorld(scene) {
     one.freezeWorldMatrix();
     one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
   }
+  // And Ordhagen's garden: one matte for the lot, one draw for the bulbs.
+  // Box-culled like Sugarflip's: its pot hangs a tall sphere over the arena.
+  const ordhagen = createOrdhagenIsland(scene, PLATFORMS.find((p) => p.id === 'ordhagen'), { mast: BEACONS.ordhagen });
+  for (const one of mergeStatic(ordhagen.statics, { label: 'Ordhagen', cell: 1e6 })) {
+    one.freezeWorldMatrix();
+    one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
+  }
   // Spectacles: deck, bulbs and board. The rocket pad on it is main.js's,
   // because it is something the gopher uses rather than scenery.
   const spectacles = createSpectaclesIsland(scene, PLATFORMS.find((p) => p.id === 'spectacles'));
@@ -749,8 +768,9 @@ export async function buildWorld(scene) {
       ...heist.blockers,
       ...starswing.blockers,
       ...sugarflip.blockers,
+      ...ordhagen.blockers,
       ...spectacles.blockers,
     ],
-    animate(dt) { swimmers.animate(dt); gears.animate(dt); swirls.animate(dt); neonfox.animate(dt); foxrace.animate(dt); minimaze.animate(dt); zoodoku.animate(dt); geometryPong.animate(dt); heist.animate(dt); starswing.animate(dt); sugarflip.animate(dt); },
+    animate(dt) { swimmers.animate(dt); gears.animate(dt); swirls.animate(dt); neonfox.animate(dt); foxrace.animate(dt); minimaze.animate(dt); zoodoku.animate(dt); geometryPong.animate(dt); heist.animate(dt); starswing.animate(dt); sugarflip.animate(dt); ordhagen.animate(dt); },
   };
 }

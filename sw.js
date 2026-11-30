@@ -70,6 +70,7 @@ const SHELL_FILES = [
   './js/heist.js',
   './js/starswing.js',
   './js/sugarflip.js',
+  './js/ordhagen.js',
   './js/aquarium.js',
   './js/gears.js',
   './js/swirls.js',
