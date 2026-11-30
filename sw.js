@@ -104,6 +104,7 @@ const SHELL_FILES = [
   './assets/games/heist-192.png',
   './assets/games/starswing-192.png',
   './assets/games/sugarflip-192.png',
+  './assets/games/ordhagen-192.png',
   './icons/icon-32.png',
   './icons/icon-180.png',
   './icons/icon-192.png',

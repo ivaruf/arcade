@@ -58,6 +58,8 @@ import { t } from './i18n.js';
  * cabinet on the far apron, square to it and facing back at the star ladder.
  * Sugarflip's stands 2.4m west of its pinball table in front of the factory,
  * square to it and facing the hub, between the table and the lollipop.
+ * Ordhagen's stands 2.4m west of its cabinet at the back of the lawn, square
+ * to it and facing the hub, clear of every blocker the garden puts down.
  */
 const MACHINES = [
   { slug: 'lobbots', title: 'LOBBOTS', x: -22, z: 15.6, y: .5, yaw: Math.PI / 2 },
@@ -73,6 +75,7 @@ const MACHINES = [
   { slug: 'heist', title: 'HEIST', x: -19.15, z: -4.4, y: 11, yaw: Math.PI / 2 },
   { slug: 'starswing', title: 'Starswing', x: 24.3, z: -.8, y: 13, yaw: -Math.PI / 2 },
   { slug: 'sugarflip', title: 'Sugarflip', x: -3.0, z: -19.4, y: 12, yaw: 0 },
+  { slug: 'ordhagen', title: 'Ordhagen', x: -18.0, z: -21.0, y: 12.5, yaw: 0 },
 ];
 
 /**

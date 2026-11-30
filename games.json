@@ -146,6 +146,19 @@
         "tagline": "Flipperspill i en godterifabrikk.",
         "description": "Et flipperspill i en godterifabrikk på nattskift. Slå tyggegummikula med to tresleiver, treff slikkepinnene, velt gelébamsene, send kula opp transportbåndet og fyll alle fire godterikrukkene for å få godterifest. Tre kuler, en snill ballredder og ingen tilt."
       }
+    },
+    {
+      "slug": "ordhagen",
+      "name": "Ordhagen",
+      "accent": "#7cc24f",
+      "icon": "assets/games/ordhagen-192.png",
+      "tagline": "Find the words in the garden.",
+      "description": "A word search in a cottage garden, in Norwegian and English. Pick the size and the difficulty, drag or tap from the first letter to the last, and every word you find blooms on the planter's rim. New boards as often as you like, offline too.",
+      "theme": "#3f7a2a",
+      "nb": {
+        "tagline": "Finn ordene i hagen.",
+        "description": "Et ordletespill i en hage, på norsk og engelsk. Velg størrelse og vanskelighet, dra eller trykk fra første til siste bokstav, og hvert ord du finner, blomstrer på kanten av plantekassen. Nye brett så ofte du vil, også uten nett."
+      }
     }
   ]
 }
