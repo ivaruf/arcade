@@ -144,17 +144,25 @@ and the table is right there, facing you, the factory behind it; the
 take-home machine stands 2.4 m to its right. The table needs no icon, its
 backglass being its art; the curtain takes one from the game's own manifest.
 
-**Spectacles** (*Spektakkelet*) is not a game's island: it is where the
+**Spectacles** (*Fyrverkeriplassen*) is not a game's island: it is where the
 arcade puts on shows, at `(9.25, 2, 29.5)`, past Swirls' quiet cloud and seen
-from the hub in the gap between it and Zoodoku. A violet festival deck on a
-tapered keel, a gold rim, a ring of pink, gold and cyan bulbs, and a name
-board at the back facing the hub. On it so far: one rocket pad with three
-free rockets (`js/rockets.js`) — a gold peony, a cyan and pink ring and a
-green willow, each refilling a few seconds after it bursts. It is a feel test
-for bigger shows that may come later; whatever comes is watched, never
-played, and no price ever appears in the sky. `js/spectacles.js` builds the
-island in code and its still meshes go to `mergeStatic` like the others; the
-rockets' particle systems are built on the first launch.
+from the hub in the gap between it and Zoodoku. A fireworks ground dressed
+like a travelling show: a plank deck with gilded edging and a scalloped pink
+and cream valance over a cloud-hugged keel, a painted launch circle, festoons
+of pink, gold and cyan bulbs, a striped pyro canopy, mortar racks, shell
+crates, a plunger console, twin searchlights, and a chaser-bulb marquee at
+the back facing the hub, with the island's name lettered on it in the
+player's language. On it so far: one rocket pad with three free rockets
+(`js/rockets.js`) — a gold peony, a cyan and pink ring and a green willow,
+each refilling a few seconds after it bursts. It is a feel test for bigger
+shows that may come later; whatever comes is watched, never played, and no
+price ever appears in the sky. `assets/3d/source/spectacles_island.py`
+generates `spectacles-island.glb` and its `.blend` (preview:
+`assets/3d/previews/spectacles-island.png`), which keeps the launch circle
+and the rockets' flight path clear; `js/room.js` carries its blockers in
+`ISLAND_MODELS`, and `js/spectacles.js` letters the name and builds the old
+plain island if the model does not arrive. The rockets' particle systems are
+built on the first launch.
 
 Lobbots occupies **The proving ground** at `(-19, .5, 18)`: a slice of the
 game's own hill, floating. Its sides are the in-game strata and rust seam under

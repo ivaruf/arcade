@@ -155,7 +155,7 @@ const STRINGS = {
     'platform.starswing': 'Stjernestigen',
     'platform.sugarflip': 'Godterifabrikken',
     'platform.ordhagen': 'Ordhagen',
-    'platform.spectacles': 'Spektakkelet',
+    'platform.spectacles': 'Fyrverkeriplassen',
     'platform.neonfox': 'Neonarenaen',
     'platform.lobbots': 'Prøvefeltet',
     'platform.welcome': 'Velkomstskyen',

@@ -135,6 +135,7 @@ const PRELOAD_HEAVY = [
   './assets/3d/supermine-island.glb?v=2',
   './assets/3d/neonfox-island.glb?v=2',
   './assets/3d/neonfox-rider.glb?v=1',
+  './assets/3d/spectacles-island.glb?v=1',
 ];
 
 /**

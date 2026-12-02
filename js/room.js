@@ -573,6 +573,30 @@ export const ISLAND_MODELS = [
     ],
   },
   {
+    // The fireworks ground: a plank deck dressed like a travelling show, a
+    // striped pyro canopy, mortar racks, shell crates, a plunger console,
+    // twin searchlights, festoons and a blank marquee whose name spectacles.js
+    // letters. spectacles_island.py. Nothing in cloud-world to replace; without
+    // the file spectacles.js builds its plain island instead.
+    id: 'spectacles',
+    file: 'spectacles-island.glb?v=1',
+    replaces: [],
+    blockers: [
+      ...[[4.9, 25.5], [4.9, 29.5], [13.6, 25.5], [13.6, 29.5]].map(([x, z]) =>
+        ({ x, z, hx: .16, hz: .16, top: 4.36, base: 2 })),                  // festoon posts
+      ...[4.9, 13.6].map((x) => ({ x, z: 33.5, hx: .16, hz: .16, top: 5.87, base: 2 })), // flagpoles
+      { x: 9.25, z: 33.04, hx: 2.11, hz: .35, top: 5.70, base: 2 },        // marquee
+      { x: 5.65, z: 27.45, hx: .56, hz: .59, top: 2.88, base: 2 },         // mortar rack
+      { x: 12.85, z: 31.45, hx: .56, hz: .59, top: 2.88, base: 2 },        // mortar rack
+      { x: 13.1, z: 26.735, hx: .40, hz: .75, top: 3.24, base: 2 },        // shell crates
+      { x: 5.55, z: 32.56, hx: .97, hz: 1.22, top: 4.58, base: 2 },        // pyro canopy
+      ...[12.45, 13.35].map((x) => ({ x, z: 33.14, hx: .35, hz: .45, top: 3.51, base: 2 })), // searchlights
+      { x: 13.05, z: 29.35, hx: .52, hz: .37, top: 3.65, base: 2 },        // plunger console
+      { x: 5.55, z: 29.83, hx: .42, hz: .42, top: 2.84, base: 2 },         // cable reel
+      { x: 7.13, z: 32.3, hx: .46, hz: .49, top: 2.80, base: 2 },          // sandbags and bucket
+    ],
+  },
+  {
     // The game's own fox, posed mid-stride and lightened 413k -> 12k
     // triangles (neonfox_rider_from_game.py): the template for the four foxes
     // racing on the glass roof (foxrace.js). Nothing in the world to block.
@@ -745,9 +769,11 @@ export async function buildWorld(scene) {
     one.freezeWorldMatrix();
     one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
   }
-  // Spectacles: deck, bulbs and board. The rocket pad on it is main.js's,
-  // because it is something the gopher uses rather than scenery.
-  const spectacles = createSpectaclesIsland(scene, PLATFORMS.find((p) => p.id === 'spectacles'));
+  // Spectacles: the name on its marquee, and the plain island only if its
+  // model did not arrive. The rocket pad on it is main.js's, because it is
+  // something the gopher uses rather than scenery.
+  const spectacles = createSpectaclesIsland(scene, PLATFORMS.find((p) => p.id === 'spectacles'),
+    { model: loaded.has('spectacles') });
   for (const one of mergeStatic(spectacles.statics, { label: 'Spectacles', cell: 1e6 })) one.freezeWorldMatrix();
   const swirls = createIslandSwirls(scene, PLATFORMS.find((p) => p.id === 'calm'));
   const neonfox = createNeonFoxFloor(scene, PLATFORMS.find((p) => p.id === 'neonfox'));

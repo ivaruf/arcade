@@ -15,19 +15,21 @@
  * island. Beyond it is open sky to the edge of the world (room.js SKY runs
  * to z 45), which is room for whatever comes next.
  *
- * WHAT IT LOOKS LIKE. A festival ground at dusk: a violet deck on a tapered
- * keel, a gold rim, a darker launch field in the middle with gold rays
- * running out from where the pad stands, and a ring of short posts round the
- * edge each carrying a coloured bulb — pink, gold, cyan in turn. At the back,
- * facing the hub, a board with the island's name on it, in the player's
- * language.
+ * WHAT IT LOOKS LIKE. A fireworks ground dressed like a travelling show,
+ * which is a model of its own (assets/3d/spectacles-island.glb, built by
+ * assets/3d/source/spectacles_island.py, loaded through room.js
+ * ISLAND_MODELS with its blockers): a plank deck with gilded edging and a
+ * scalloped valance, a painted launch circle round the pad, festoons on brass
+ * posts, a striped pyro canopy, mortar racks, shell crates, a plunger
+ * console, twin searchlights, and at the back a marquee whose blank face is
+ * left for the name. This file letters that name, in the player's language,
+ * and builds the plain island it replaced only when the model did not
+ * arrive: a violet deck, a ring of bulbs and a board.
  *
- * COST (PERFORMANCE.md, CLAUDE.md §5): the ratified island shape. Everything
- * is still and returned in `statics` for room.js to merge — one
- * vertex-coloured matte material for deck, keel, rim, posts and board frame,
- * one emissive material per bulb colour. The board face is its own mesh,
- * kept out of the glow layer, and is repainted only on a language switch.
- * Nothing moves, so there is no animate().
+ * COST (PERFORMANCE.md, CLAUDE.md §5): the model is seven materials, four
+ * vertex-coloured shading classes and three glows, merged with the rest of the
+ * sky. The name face is its own mesh, kept out of the glow layer, and is
+ * repainted only on a language switch. Nothing moves, so there is no animate().
  * ========================================================================== */
 import { t } from './i18n.js';
 
@@ -35,7 +37,7 @@ const DECK = '#2a2350', FIELD = '#1f1a3d', RAY = '#5a4a2a', RIM = '#f6c945',
   KEEL = '#1b1638', POST = '#3a3360', BOARD = '#141127';
 const BULBS = ['#ff5fb4', '#ffd23f', '#38e1f0'];
 
-export function createSpectaclesIsland(scene, island) {
+export function createSpectaclesIsland(scene, island, { model = false } = {}) {
   const B = BABYLON;
   const floor = island.y;
   const W = island.x[1] - island.x[0];
@@ -96,6 +98,42 @@ export function createSpectaclesIsland(scene, island) {
     return still(mesh, look);
   }
 
+  // ---- the name board -------------------------------------------------------
+  // At the back, square to the deck, its face in the plane z = 32.9 the model
+  // leaves blank for it (spectacles_island.py). A plane's front looks down its
+  // local −z, toward the hub. The words are ours, in the player's language.
+  const bx = cx, bz = island.z[1] - 1.1;
+  const texture = new B.DynamicTexture('Spectacles name', { width: 1024, height: 320 }, scene, true);
+  const letter = () => {
+    const ctx = texture.getContext();
+    ctx.fillStyle = BOARD; ctx.fillRect(0, 0, 1024, 320);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd23f';
+    const name = t('platform.spectacles');
+    ctx.font = '700 150px system-ui, sans-serif';
+    // A long name gets smaller type rather than fillText squashing it narrow.
+    ctx.font = `700 ${Math.min(150, 150 * 960 / ctx.measureText(name).width)}px system-ui, sans-serif`;
+    ctx.fillText(name, 512, 170, 960);
+    texture.update();
+  };
+  letter();
+  document.addEventListener('arcade:lang', letter);
+  const ink = new B.StandardMaterial('Spectacles name ink', scene);
+  ink.disableLighting = true;
+  ink.emissiveTexture = texture;
+  ink.emissiveColor = ink.diffuseColor = ink.specularColor = B.Color3.Black();
+  const plate = B.MeshBuilder.CreatePlane('Spectacles name face', { width: 3.3, height: 1.03 }, scene);
+  plate.position.set(bx, floor + 2.35, bz - .05);
+  plate.material = ink;
+  plate.isPickable = false;
+  for (const layer of scene.effectLayers || []) layer.addExcludedMesh?.(plate);
+  plate.freezeWorldMatrix();
+
+  // Everything else comes from the model (spectacles-island.glb, room.js
+  // ISLAND_MODELS). What follows is the plain island, built only when the
+  // model did not arrive: a failed download costs the look, never the deck.
+  if (model) return { statics, blockers };
+
   // ---- the deck -------------------------------------------------------------
   box('deck', cx, floor - .25, cz, W, .5, D, DECK);
   // Just under the top, so it shows as a band round the sides and never
@@ -131,41 +169,11 @@ export function createSpectaclesIsland(scene, island) {
     still(bulb, bulbMats[i % bulbMats.length]);
   });
 
-  // ---- the name board -------------------------------------------------------
-  // At the back, facing the welcome cloud: a plane's front looks down its
-  // local −z, which a turn of atan2(x, z) points back at the origin.
-  const bx = cx, bz = island.z[1] - 1.1;
-  const face = Math.atan2(bx, bz);
-  for (const s of [-1, 1]) {
-    const px = bx + Math.cos(face) * 1.55 * s, pz = bz - Math.sin(face) * 1.55 * s;
-    box('board leg', px, floor + 1.4, pz, .14, 2.8, .14, POST, face, true);
-  }
-  box('board back', bx, floor + 2.35, bz, 3.4, 1.1, .1, BOARD, face);
-  box('board frame', bx, floor + 2.35, bz + .01, 3.5, 1.2, .08, RIM, face);
-
-  const texture = new B.DynamicTexture('Spectacles name', { width: 1024, height: 320 }, scene, true);
-  const letter = () => {
-    const ctx = texture.getContext();
-    ctx.fillStyle = BOARD; ctx.fillRect(0, 0, 1024, 320);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffd23f';
-    ctx.font = '700 150px system-ui, sans-serif';
-    ctx.fillText(t('platform.spectacles'), 512, 170, 960);
-    texture.update();
-  };
-  letter();
-  document.addEventListener('arcade:lang', letter);
-  const ink = new B.StandardMaterial('Spectacles name ink', scene);
-  ink.disableLighting = true;
-  ink.emissiveTexture = texture;
-  ink.emissiveColor = ink.diffuseColor = ink.specularColor = B.Color3.Black();
-  const plate = B.MeshBuilder.CreatePlane('Spectacles name face', { width: 3.3, height: 1.03 }, scene);
-  plate.position.set(bx - Math.sin(face) * .06, floor + 2.35, bz - Math.cos(face) * .06);
-  plate.rotation.y = face;
-  plate.material = ink;
-  plate.isPickable = false;
-  for (const layer of scene.effectLayers || []) layer.addExcludedMesh?.(plate);
-  plate.freezeWorldMatrix();
+  // ---- the plain board -------------------------------------------------------
+  // Legs behind the board, or they stand in front of the ends of a long name.
+  for (const s of [-1, 1]) box('board leg', bx + 1.55 * s, floor + 1.4, bz + .2, .14, 2.8, .14, POST, 0, true);
+  box('board back', bx, floor + 2.35, bz + .05, 3.4, 1.1, .1, BOARD);
+  box('board frame', bx, floor + 2.35, bz + .06, 3.5, 1.2, .08, RIM);
 
   return { statics, blockers };
 }
