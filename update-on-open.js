@@ -261,6 +261,7 @@
     }
 
     function giveUp() {
+      delete document.documentElement.dataset.updating;
       if (!curtain) return;
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', swallow, true);
@@ -275,6 +276,10 @@
     function take(worker) {
       if (taking || !worker) return;
       taking = true;
+      // A sting that can loop (battle_maze/js/intro.js) stays up for as long as
+      // this is set; one that cannot ends as always, and the veil takes over.
+      document.documentElement.dataset.updating = '';
+      document.dispatchEvent(new CustomEvent('arcade:updating'));
       show();
       sw.addEventListener('controllerchange', reload);
       var asked = false;
