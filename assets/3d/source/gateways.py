@@ -1,11 +1,11 @@
-"""The ways between the zones: three portals and their bridges off the main island, and the landing at the far end of
-each with the portal home.
+"""The main island, the three portals and bridges that lead off it, and the landing at the far end of each with the portal
+home.
 
-Run with Blender --background --python assets/3d/source/gateways.py -- main|action|calm|archive [preview]
-Writes portals.glb, landing-action.glb, landing-calm.glb or landing-archive.glb.
+Run with Blender --background --python assets/3d/source/gateways.py -- island|main|action|calm|archive [preview]
+Writes main-island.glb, portals.glb, landing-action.glb, landing-calm.glb or landing-archive.glb.
 
 WHAT THEY ARE MEANT TO LOOK LIKE
-  Every portal is a taste of where it goes. Action is a machine: riveted iron, brass gears that turn, pipes with fire
+  Every portal is a taste of where it goes. Action is a machine: riveted iron, two brass gears, pipes with fire
   in them, warning stripes. Calm and puzzles is an old garden gate: mossy stone under a tree in blossom, paper
   lanterns. The archive is a doorway made of bookshelves. The portal home is the main island's own teal and brass with
   cloud round its feet. The bridge and the landing behind each carry on in the same hand, so you know where you are
@@ -14,7 +14,7 @@ WHAT THEY ARE MEANT TO LOOK LIKE
 COORDINATES. In step with GATES, SEAM, BRIDGE and LANDING in js/room.js: a gate has a place and the way you walk
 through it, and inside portal() z runs that way, x to the side and y up. Every deck is at exactly y = 0 and every
 landing round (0, 0, 0). The opening is 1.7 m wide and 1.95 m high; js/gates.js hangs the name board and the light in
-it. Pieces called "Turning gear" are turned and "Cloud bank" is faded by js/gates.js; nothing else moves.
+it. "Cloud bank" is faded by js/gates.js; nothing else moves, because the owner wanted the portals calm.
 Everything solid on a landing has a blocker in room.js, printed at the end of a build.
 """
 import math
@@ -29,13 +29,14 @@ import facets  # noqa: E402
 from facets import *  # noqa: E402,F403
 
 WHICH = sys.argv[sys.argv.index('--') + 1]
-rng.seed({'main': 7, 'action': 11, 'calm': 23, 'archive': 31}[WHICH])
+rng.seed({'main': 7, 'island': 3, 'action': 11, 'calm': 23, 'archive': 31}[WHICH])
 
 HALF, RISE = .85, 1.1
 START, END, WIDE = .4, 8.3, .85
 LANDING = 5.6
-MAIN = {'action': (2.55, -4.5, 154), 'calm': (-2.55, -4.5, 206), 'archive': (4.15, 4.65, 18)}
-HEADING = {'action': 202, 'calm': -21, 'archive': 67}
+ISLAND = 7.6
+MAIN = {'action': (3.96, -5.65, 145), 'calm': (-3.96, -5.65, 215), 'archive': (-6.9, 0, 270)}
+HEADING = {'action': 202, 'calm': -21, 'archive': 67, 'island': 0}
 
 L = linear
 IRONS = [L(h) for h in ('#41464f', '#4a505a', '#393d45', '#525862')]
@@ -55,7 +56,6 @@ GLOW.update(lantern=('#ffd08a', 1.3), mint=('#4df0d2', 1.5))
 for k in ('lantern', 'mint'):
     bag[k] = ([], [], [])
 
-LOOSE = []  # what js/gates.js turns: (name, faces, place)
 SOLID = []
 
 
@@ -93,22 +93,6 @@ def disc(at, x, y, z0, z1, r, col, kind='metal', n=16, r1=None):
     """A round plate standing up, seen along z."""
     ring = lambda q, z: [(x + math.sin(i / n * TAU) * q, y + math.cos(i / n * TAU) * q, z) for i in range(n)]
     loft([ring(r, z0), ring(r1 or r, z1)], col, kind, at)
-
-
-def turning(at, x, y, zs, r, teeth, name):
-    """A wheel as an object of its own, to be turned, with a face at each of `zs`."""
-    keep = {k: tuple(list(q) for q in v) for k, v in bag.items()}
-    place = at((x, y, 0))
-    for v in bag.values():
-        for q in v:
-            q.clear()
-    o = at((0, 0, 0))
-    for z in zs:
-        gear(lambda p: tuple(a - b for a, b in zip(at(p), o)), 0, 0, z, r, teeth)
-    LOOSE.append((f'Turning gear {name} {teeth}', tuple(list(q) for q in bag['metal']), place))
-    for k, v in keep.items():
-        for q, was in zip(bag[k], v):
-            q[:] = was
 
 
 def gear(spin, x, y, z, r, teeth, col=None):
@@ -243,11 +227,12 @@ def faces_of(at):
 
 def step(at, cols, kind='stone'):
     """The slab the portal stands on; it takes the seam between a deck's edge and the bridge."""
+    box(0, -.09, .32, 2.3, .12, 1.66, tone(cols[0], .06), kind, at, .02)  # so no sky shows between them
     for i, x in enumerate((-.88, -.3, .3, .88)):
         box(x, -.05, .32, .57, .17, 1.72, tone(cols[i % len(cols)], .06), kind, at, .025)
 
 
-def portal_action(at, tag):
+def portal_action(at):
     step(at, IRONS, 'metal')
     sweep(at, 1.03, .15, .2, IRONS, 'metal', cut=.04)
     for z in (-.2, .2):
@@ -270,10 +255,6 @@ def portal_action(at, tag):
                 y = .06 + i * .125
                 quad = [(s * 1.03 - .148, y), (s * 1.03 + .148, y + .1), (s * 1.03 + .148, y + .225), (s * 1.03 - .148, y + .125)]
                 face([f((x, min(q, .68), .206)) for x, q in quad], f((0, .4, 0)), YELLOW if i % 2 == 0 else BLACK, 'metal')
-        # pressure gauge
-        disc(f, 1.03, .92, .2, .26, .12, BRASS_HI)
-        disc(f, 1.03, .92, .255, .262, .095, BONE, 'cloth')
-        box(1.045, .945, .268, .014, .1, .006, RED, 'cloth', f, .002)
     for s in (-1, 1):
         box(s * 1.05, .1, 0, .54, .2, .66, IRONS[0], 'metal', at, .04)
         box(s * 1.05, .7, 0, .4, .07, .5, BRASS, 'metal', at, .02)
@@ -284,21 +265,19 @@ def portal_action(at, tag):
             turned(8, [(y - .035, .105), (y + .035, .105)], BRASS, 'metal', lambda p, x=x: at((p[0] + x, p[1], p[2])))
         turned(10, [(1.7, .08), (1.8, .2), (1.92, .24), (1.95, .21), (1.9, .15)], BRASS, 'metal', lambda p, x=x: at((p[0] + x, p[1], p[2])))
         fire(at, x, 1.88, 0, 1.0)
-    for i, (x, y, r, teeth) in enumerate(((-1.02, 1.93, .37, 12), (-.5, 2.27, .2, 7), (1.06, 1.88, .3, 10), (.68, 2.23, .17, 6))):
+    for x, y, r, teeth in ((-1.02, 1.93, .37, 12), (-.5, 2.27, .2, 7)):
         rod(at((x, y, -.3)), at((x, y, .3)), .035, IRON, n=8)
-        turning(at, x, y, (-.27, .27), r, teeth, f'{tag} {i}')
+        for z in (-.27, .27):
+            gear(at, x, y, z, r, teeth)
     box(0, 2.14, 0, .5, .3, .4, IRONS[1], 'metal', at, .05)
 
 
-def portal_calm(at, tag):
+def portal_calm(at):
     step(at, OLD)
     sweep(at, 1.04, .185, .25, OLD, 'stone', n=11, legs=3, cut=.045, gap=.008)
     for s in (-1, 1):
         for i, (w, h, y) in enumerate(((.58, .2, .1), (.5, .14, .27))):
             box(s * 1.05, y, 0, w, h, w + .12, tone(OLD[i], .08), 'stone', at, .04)
-        for _ in range(5):  # stones fallen at its feet
-            q = rng.uniform(.06, .12)
-            box(s * rng.uniform(1.3, 1.65), q * .5, rng.uniform(-.4, .4), q * 2, q * 1.2, q * 1.6, tone(rng.choice(OLD), .1), 'stone', at, q * .3)
     for i in range(15):  # moss along the top
         a = (i + .5) / 15 * math.pi
         for _ in range(5):
@@ -308,26 +287,18 @@ def portal_calm(at, tag):
     out = [at((0, 0, z))for z in (0, 1)]
     way = (out[1][0] - out[0][0], out[1][2] - out[0][2])
     for sgn in (-1, 1):
-        for x, y, drop in ((-1.12, 1.75, .8), (-.78, 2.02, .45), (.9, 1.95, .65), (1.2, 1.4, .75), (-1.22, 1.2, .6)):
+        for x, y, drop in ((-1.12, 1.75, .8), (.9, 1.95, .65), (1.2, 1.4, .75)):
             p = at((x, y, sgn * .26))
             ivy(p[0], p[1], p[2], (way[0] * sgn, way[1] * sgn), drop)
     for s in (-1, 1):
         rod(at((s * 1.2, 1.62, 0)), at((s * 1.58, 1.7, 0)), .025, IRON)
         lantern(at, s * 1.56, 1.36, 0, 1.0)
-        for z in (-.36, .36):
-            b = at((s * 1.42, 0, z))
-            bush(*b, .9)
     # the tree behind its shoulder, reaching over
     foot, reach = at((1.8, 0, .42)), at((1.62, 0, .5))
     tree(foot[0], foot[2], 2.35, (reach[0] - foot[0], reach[2] - foot[2]), .92, .13, 330, limbs=15)
-    b = at((-1.6, 0, .32))
-    for k in range(3):  # toadstools
-        x, z, h = b[0] + rng.uniform(-.14, .14), b[2] + rng.uniform(-.14, .14), .1 + k * .05
-        turned(6, [(0, .03), (h, .02)], BONE, 'cloth', At(x, 0, z))
-        turned(8, [(h - .01, .085), (h + .03, .075), (h + .07, .01)], RED, 'cloth', At(x, 0, z))
 
 
-def portal_archive(at, tag):
+def portal_archive(at):
     step(at, WOODS, 'cloth')
     sweep(at, .96, .1, .17, WOODS, 'cloth', n=12, cut=.03)
     for z in (-.17, .17):
@@ -344,34 +315,10 @@ def portal_archive(at, tag):
             tube(at, [(s * 1.06, 1.42, z * .7), (s * 1.06, 1.42, z * 1.35), (s * 1.06, 1.5, z * 1.35)], .018, BRASS_HI, n=5)
             turned(8, [(1.5, .05), (1.56, .085), (1.66, .08), (1.72, .04)], (1, 1, 1), 'lantern', lambda p, z=z: at((p[0] + s * 1.06, p[1], p[2] + z * 1.35)))
             turned(8, [(1.71, .06), (1.76, .02)], BRASS, 'metal', lambda p, z=z: at((p[0] + s * 1.06, p[1], p[2] + z * 1.35)))
-    # what has been put on top: a globe, an hourglass, and more books
-    g = lambda p: at((p[0] - 1.38, p[1], p[2]))
-    turned(10, [(2.13, .15), (2.17, .13), (2.2, .03), (2.27, .03)], BRASS, 'metal', g)
-    ball(g, 0, 2.45, 0, .19, L('#4f8fa0'), 'cloth', 12)
-    for k in range(6):  # land
-        a, b, r = k * 1.05 + rng.uniform(-.2, .2), rng.uniform(-.5, .7), rng.uniform(.06, .1)
-        q = Vector((math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)))
-        u = q.cross(Vector((0, 1, 0))).normalized()
-        w = u.cross(q)
-        ring = [(Vector((0, 2.45, 0)) + (q + (u * math.sin(t) + w * math.cos(t)) * r / .19 * rng.uniform(.75, 1.2)).normalized() * .196) for t in (i / 7 * TAU for i in range(7))]
-        face([g(tuple(p)) for p in ring], g((0, 2.45, 0)), L('#8aa860'), 'cloth')
-    for i in range(13):
-        a, b = (i - 1) / 12 * math.pi, i / 12 * math.pi
-        rod(g((math.sin(a) * .225, 2.45 - math.cos(a) * .225, 0)), g((math.sin(b) * .225, 2.45 - math.cos(b) * .225, 0)), .012, BRASS_HI, n=5)
-    y = 2.12
-    for i in range(4):
-        h = rng.uniform(.06, .09)
-        o = At(*at((1.4, 0, 0)), math.atan2(at((0, 0, 1))[0] - at((0, 0, 0))[0], at((0, 0, 1))[2] - at((0, 0, 0))[2]) + rng.uniform(-.35, .35))
-        box(0, y + h / 2, 0, .36 - i * .03, h, .25 - i * .015, tone(BOOKS[i * 2], .1), 'cloth', o, .01)
-        box(.005, y + h / 2, 0, .355 - i * .03, h * .7, .256 - i * .015, BONE, 'cloth', o, .004)
-        y += h
-    t = lambda p: at((p[0] + 1.4, p[1] + y, p[2]))
-    turned(8, [(0, .07), (.02, .075), (.03, .03), (.05, .03), (.16, .03)], BONE, 'cloth', t)  # a candle
-    turned(5, [(.16, .012), (.2, .03), (.28, .003)], (1, 1, 1), 'flame', t)
     box(0, 2.14, 0, .42, .24, .38, WOODS[3], 'cloth', at, .05)
 
 
-def portal_home(at, tag):
+def portal_home(at):
     step(at, ENAMEL, 'metal')
     sweep(at, 1.02, .135, .19, ENAMEL, 'metal', n=16, cut=.05)
     for z in (-.19, .19):
@@ -382,16 +329,6 @@ def portal_home(at, tag):
         o = lambda p, s=s: at((p[0] + s * 1.02, p[1], p[2]))
         turned(12, [(0, .34), (.12, .32), (.18, .22), (.28, .2)], BRASS, 'metal', o)
         turned(12, [(1.04, .2), (1.1, .235), (1.16, .2)], BRASS, 'metal', o)
-        # a wing on each shoulder
-        for k in range(5):
-            a, r = .25 + k * .24, .72 - k * .085
-            tip = (s * (1.2 + math.cos(a) * r), 1.3 + math.sin(a) * r * .95, 0)
-            root = Vector((s * 1.16, 1.18 + k * .1, 0))
-            d = Vector(tip) - root
-            w = Vector((-d.y, d.x, 0)).normalized() * .075
-            for z, q in ((.035, 1), (-.035, -1)):
-                P = [tuple(root + w * .5 + Vector((0, 0, z))), tuple(root + d * .7 + w + Vector((0, 0, z))), tuple(Vector(tip)), tuple(root + d * .7 - w + Vector((0, 0, z))), tuple(root - w * .5 + Vector((0, 0, z)))]
-                face([at(p) for p in P], at((root.x + d.x * .4, root.y + d.y * .4, -q)), tone(BRASS_HI if k % 2 else L('#f1ead8'), .05), 'metal' if k % 2 else 'cloth')
         # a lamp each side
         l = lambda p, s=s: at((p[0] + s * 1.5, p[1], p[2]))
         turned(8, [(0, .13), (.06, .12), (.1, .05), (.95, .035)], ENAMEL[0], 'metal', l)
@@ -490,9 +427,10 @@ def rings(spec, y=0.0, kind='stone', lift=0.0):
             face([(x, y + lift, z) for x, z in P], (0, y - 5, 0), col, kind)
 
 
-def underneath(soil, rock, name):
-    n = 28
+def underneath(soil, rock, name, size=1.0):
+    n = round(28 * size)
     prof = [(-.02, LANDING), (-.32, LANDING + .08), (-.55, LANDING - .1), (-1.0, 5.0), (-1.7, 4.0), (-2.5, 3.1), (-3.4, 1.9), (-4.3, .9), (-4.9, .1)]
+    prof = [(y, r * size) for y, r in prof]
     R = []
     for k, (y, r) in enumerate(prof):
         j = k > 2
@@ -505,9 +443,10 @@ def underneath(soil, rock, name):
     for _ in range(12):
         a, r, s = rng.uniform(0, TAU), rng.uniform(1.6, 4.2), rng.uniform(.3, .6)
         y = -1.2 - (4.6 - r) * .6
+        r *= size
         turned(5, [(y + .5, s), (y - s * .9, s * .6), (y - s * rng.uniform(2.2, 3.2), .02)], tone(rng.choice(rock), .1), at=At(math.sin(a) * r, 0, math.cos(a) * r, a), caps=(False, False))
-    face([(math.sin(i / n * TAU) * (LANDING - .05), -.03, math.cos(i / n * TAU) * (LANDING - .05)) for i in range(n)], (0, -1, 0), tone(soil[0], 0))
-    return lambda: cloud(name, 0, -4.7, 0, [(math.cos(i / 8 * TAU) * 3.2, math.sin(i / 8 * TAU) * 3.2, 2.5 + .45 * math.sin(i * 2.4)) for i in range(8)])
+    face([(math.sin(i / n * TAU) * (LANDING * size - .05), -.03, math.cos(i / n * TAU) * (LANDING * size - .05)) for i in range(n)], (0, -1, 0), tone(soil[0], 0))
+    return lambda: cloud(name, 0, -4.7, 0, [(math.cos(i / 8 * TAU) * 3.2 * size, math.sin(i / 8 * TAU) * 3.2 * size, (2.5 + .45 * math.sin(i * 2.4)) * size) for i in range(8)])
 
 
 def around(degrees, r):
@@ -574,7 +513,7 @@ def landing_action():
             turned(12, [(y - .03, .325), (y + .03, .325)], IRONS[2], 'metal', o)
         turned(12, [(.8, .22), (.81, .2)], IRONS[2], 'metal', o)
     solid(x, z, .6, .6, .9)
-    # two wheels running against each other on a stand by the way out
+    # two wheels on a stand by the way out
     x, z, a = around(98, 4.75)
     o = At(x, 0, z, a + math.pi)
     box(0, .1, 0, 1.3, .2, .5, IRONS[0], 'metal', o, .04)
@@ -583,7 +522,7 @@ def landing_action():
             rod(o((u - .12, .15, s * .19)), o((u, y, s * .19)), .035, IRONS[3])
             rod(o((u + .12, .15, s * .19)), o((u, y, s * .19)), .035, IRONS[3])
         rod(o((u, y, -.25)), o((u, y, .25)), .05, STEEL, n=8)
-        turning(o, u, y, (0,), r, 14 if r > .4 else 8, f'stand {len(LOOSE)}')
+        gear(o, u, y, 0, r, 14 if r > .4 else 8)
     solid(x, z, .5, .7, 1.4)
     return underneath([IRONS[0], IRONS[2]], [L(h) for h in ('#5a4a45', '#66544d', '#4c3f3b', '#715d54')], 'Landing cloud')
 
@@ -763,50 +702,119 @@ def landing_archive():
     return underneath([WOODS[2], L('#5d4a3e')], [L(h) for h in ('#5a5568', '#676177', '#4d485a', '#736c82')], 'Landing cloud')
 
 
+def main_island():
+    """An open round deck: a band of colour from the middle to each portal, and everything else at the edge."""
+    tiles = [L(h) for h in ('#c9cfc4', '#c2c8bd', '#d0d5cb', '#bcc3b9')]
+    rings([(2.1, 3.0, 24, tiles, 0), (3.0, 4.1, 30, tiles, .5), (4.1, 5.3, 38, tiles, 0), (5.3, 6.5, 46, tiles, .5), (6.5, 7.0, 52, tiles, 0)])
+    rings([(7.0, 7.1, 56, [BRASS], 0)], kind='metal')
+    rings([(7.1, ISLAND, 48, ENAMEL, 0)], kind='metal')
+    # the middle: the arcade's cloud on enamel, in a brass ring
+    rings([(0, 1.95, 24, [ENAMEL[0]], 0)], kind='metal')
+    rings([(1.95, 2.1, 36, [BRASS_HI, BRASS], 0)], kind='metal', lift=.003)
+    white = L('#f3f1e8')
+    for k, (x, z, r) in enumerate(((-.72, .18, .5), (0, -.12, .72), (.76, .14, .54), (-.3, .3, .42), (.36, .32, .42))):
+        flat([(x + math.sin(i / 18 * TAU) * r, z + math.cos(i / 18 * TAU) * r) for i in range(18)], .006 + k * .003, white, 'cloth')
+    # the way to each portal, in its own colour
+    for theme, hexes in (('action', ('#d9683a', '#e58a4c')), ('calm', ('#6fae6d', '#8cc487')), ('archive', ('#b98f45', '#d0aa5f'))):
+        x, z, yaw = MAIN[theme]
+        o = At(0, 0, 0, math.radians(yaw))
+        far = math.hypot(x, z) - .55
+        n = 7
+        for i in range(n):
+            a, b = 2.16 + (far - 2.16) * i / n, 2.16 + (far - 2.16) * (i + 1) / n - .07
+            col = tone(L(hexes[i % 2]), .04)
+            for s in (-1, 1):  # chevrons, pointing the way
+                face([o(p) for p in ((0, .005, a + .17), (s * .4, .005, a - .0), (s * .4, .005, b - .17), (0, .005, b))], (0, -5, 0), col, 'cloth')
+    def rim(deg, r):
+        a = math.radians(deg)
+        return math.sin(a) * r, math.cos(a) * r, a
+    # beds along the edge where nothing else stands, low enough to see over
+    for mid, half in ((180, 15), (118, 9), (242, 9), (302, 15), (58, 9)):
+        if mid == 180:
+            continue  # the newest game's place
+        n = max(3, round(half / 2.2))
+        for i in range(n):
+            x, z, a = rim(mid - half + (i + .5) * 2 * half / n, 7.22)
+            o = At(x, 0, z, a)
+            w = 2 * half / n / 360 * TAU * 7.22
+            box(0, .1, 0, w - .015, .2, .5, tone(OLD[i % 4], .06), 'stone', o, .03)
+            box(0, .2, 0, w - .1, .03, .36, L('#4b3a2c'), 'cloth', o, .005)
+            for _ in range(3):
+                p = o((rng.uniform(-w / 2, w / 2) * .8, .16, rng.uniform(-.1, .1)))
+                bush(*p, rng.uniform(.55, .8))
+            solid(x, z, .3, .3, .3)
+    # four lamps
+    for deg in (106, 254, 322, 38):
+        x, z, a = rim(deg, 6.85)
+        o = At(x, 0, z, a)
+        turned(10, [(0, .2), (.08, .19), (.14, .09), (.4, .06), (2.05, .045)], ENAMEL[0], 'metal', o)
+        for y in (.42, 1.95):
+            turned(10, [(y - .03, .08), (y + .03, .08)], BRASS, 'metal', o)
+        turned(10, [(2.05, .1), (2.1, .12)], BRASS, 'metal', o)
+        ball(o, 0, 2.25, 0, .17, (1, 1, 1), 'mint', 12)
+        turned(10, [(2.38, .1), (2.45, .02)], BRASS, 'metal', o)
+        solid(x, z, .16, .16, 2.4)
+    # two benches, facing in
+    for deg in (45, -45):
+        x, z, a = rim(deg, 6.2)
+        o = At(x, 0, z, a + math.pi)
+        for s in (-.72, .72):
+            box(s, .17, 0, .1, .34, .46, ENAMEL[1], 'metal', o, .02)
+            box(s, .03, 0, .16, .06, .6, BRASS, 'metal', o, .015)
+        for k in range(4):
+            box(0, .385, -.225 + k * .15, 2.05, .06, .13, tone(PLANK[k], .06), 'cloth', o, .015)
+        solid(x, z, .8, .8, .46)
+    # the board behind you as you arrive, low enough for the camera to pass over; js/signs.js letters its face
+    o = At(0, 0, 6.75, math.pi)
+    for s in (-.95, .95):
+        box(s, .3, 0, .12, .6, .12, ENAMEL[0], 'metal', o, .02)
+        box(s, .05, 0, .34, .1, .5, BRASS, 'metal', o, .02)
+    box(0, 1.12, 0, 2.52, 1.42, .18, BRASS, 'metal', o, .04)
+    box(0, 1.12, 0, 2.42, 1.32, .22, ENAMEL[0], 'metal', o, .03)
+    solid(0, 6.75, 1.28, .22, 1.85)
+    return underneath([L('#8fa08f'), L('#7d8f80')], ROCK, 'Island cloud', ISLAND / LANDING)
+
+
 # ---------------------------------------------------------------------------
-if WHICH == 'main':
+if WHICH == 'island':
+    under, stem, ats = main_island(), 'main-island', []
+elif WHICH == 'main':
     under, stem = None, 'portals'
     ats = []
     for theme, (x, z, yaw) in MAIN.items():
         at = At(x, 0, z, math.radians(yaw))
-        PORTAL[theme](at, theme)
+        PORTAL[theme](at)
         bridge(at, theme)
         ats.append((theme, at))
 else:
     stem = f'landing-{WHICH}'
     under = {'action': landing_action, 'calm': landing_calm, 'archive': landing_archive}[WHICH]()
     x, z, a = around(180, LANDING - .5)
-    portal_home(At(x, 0, z, a - math.pi), 'home')
+    portal_home(At(x, 0, z, a - math.pi))
     out = At(x, 0, z, a)
     bridge(out, WHICH)
     ats = [(WHICH, out)]
     clouds = [out((s * 1.35, .0, q)) for s in (-1, 1) for q in (-.3, .35)]
 
 label = f'Gateway {WHICH}'
-assemble(label)
-for name, (v, f, c), place in LOOSE:
-    for q in bag.values():
-        for l in q:
-            l.clear()
-    for l, was in zip(bag['metal'], (v, f, c)):
-        l.extend(was)
-    made = assemble(name)['metal']
-    made.name = name
-    made.data.materials[0] = bpy.data.materials[f'{label} metal']
-    made.location = point(place)
+flush = {'main': 0, 'island': 5.6}.get(WHICH, 2.7)  # how far out the floor is only pattern
+assemble(label, lambda x, y, z: abs(y) < .04 and math.hypot(x, z) < flush)
 for theme, at in ats:
     bank(f'Cloud bank {theme}', at)
 if under:
     under()
+if WHICH in HEADING and WHICH != 'island':
     cloud('Portal cloud', 0, 0, 0, [(p[0], p[2], .42 + .08 * math.sin(i * 2), .02) for i, p in enumerate(clouds)], .7, .12)
 export(stem)
 for x, z, hx, hz, top in SOLID:
-    print(f"      {{ zone: '{WHICH}', x: {x:g}, z: {z:g}, hx: {hx:g}, hz: {hz:g}, top: {top:g}, base: 0 }},")
+    print(f"      {{ zone: '{'together' if WHICH == 'island' else WHICH}', x: {x:g}, z: {z:g}, hx: {hx:g}, hz: {hz:g}, top: {top:g}, base: 0 }},")
 
 if 'preview' in sys.argv:
     for o in bpy.context.scene.objects:
         o.hide_render = o.name.startswith('Cloud bank')
-    if WHICH == 'main':
+    if WHICH == 'island':
+        pictures(stem, {stem: ((0, 8.5, 13), (0, 0, -.5), 30), f'{stem}-in': ((0, 2.6, 5.4), (0, .9, -3), 24)}, keep=(stem,))
+    elif WHICH == 'main':
         views = {}
         for theme, at in ats:
             views[f'portal-{theme}'] = (at((.9, 1.9, -4.6)), at((0, 1.25, 0)), 38)

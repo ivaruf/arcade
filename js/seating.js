@@ -2,8 +2,7 @@
  *  `key` names the seat in js/i18n.js (`seat.<key>`); `name` is the English,
  *  kept for anyone reading this file. */
 export const SEATS = [
-  {key:'welcome',name:'Welcome bench',x:-4.6,z:-1,y:.415,floor:0,yaw:Math.PI/2},
-  {key:'welcome',name:'Welcome bench',x:4.6,z:-.385,y:.415,floor:0,yaw:-Math.PI/2},
+  ...[-1,1].map(s=>({key:'welcome',name:'Welcome bench',x:4.38*s,z:4.38,y:.415,floor:0,yaw:-s*Math.PI*.75})),
   ...[-2.2,2.2].map(x=>({key:'garden',name:'Garden bench',x,z:20.2,y:6.36,floor:6,yaw:Math.PI})),
   ...[-21.7,-19.9,-18.1,-16.3].map(z=>({key:'aquarium',name:'Aquarium stool',x:1.4,z,y:-1.82,floor:-2.5,yaw:-Math.PI/2})),
 ];

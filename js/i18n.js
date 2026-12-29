@@ -158,7 +158,7 @@ const STRINGS = {
 
     // ---- the zones, their gates and the list of every game
     'zone.together': 'Spill sammen',
-    'zone.action': 'Action',
+    'zone.action': 'Fart og spenning',
     'zone.calm': 'Ro og gåter',
     'zone.archive': 'Arkivet',
     'gate.home': 'Hovedøya',
@@ -480,7 +480,7 @@ const STRINGS = {
 
     // ---- the zones, their gates and the list of every game
     'zone.together': 'Play together',
-    'zone.action': 'Action',
+    'zone.action': 'Speed and thrills',
     'zone.calm': 'Calm and puzzles',
     'zone.archive': 'The archive',
     'gate.home': 'Main island',

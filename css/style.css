@@ -1731,6 +1731,9 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
 @media (max-width: 640px) and (orientation: portrait) {
   .card.games { padding: 16px 12px; }
   .games-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .games-list button { grid-template-columns: 28px minmax(0, 1fr); gap: 7px; padding-inline: 6px 4px; }
+  .games-list img { width: 28px; height: 28px; }
+  .games-list small { font-size: 10px; }   /* "På nett · Samme skjerm" on one line */
 }
 @media (orientation: landscape) and (max-height: 500px) {
   /* The corner's three plates sit on the right end of this row. */
@@ -1748,6 +1751,8 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
   .games > .sign { font-size: 17px; }
   .games > .ghost { padding: 5px 16px; }
   .games-list h2 { padding-bottom: 2px; font-size: 12px; }
-  .games-list button { min-height: 36px; padding-block: 1px; }
+  .games-list button { min-height: 36px; padding: 1px 3px 1px 5px; gap: 6px; }
+  .card.games { max-height: 100dvh; padding-block: 8px; row-gap: 5px; }
+  .games-list section { gap: 3px; }
 }
 

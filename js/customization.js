@@ -1,4 +1,4 @@
-import { mergeStatic } from './room.js';
+import { FURNISH, inFront, mergeStatic } from './room.js';
 import { t } from './i18n.js';
 import { ACCESSORIES, makeAccessories, paint } from './wardrobe.js';
 
@@ -8,9 +8,10 @@ export { ACCESSORIES, selectAccessory, makeAccessories } from './wardrobe.js';
 
 export function createCustomizationStation(scene, shadows) {
   const B=BABYLON;
-  // West edge, facing inward. Local +Z is the machine's front.
+  // Local +Z is the machine's front.
+  const place=FURNISH.dresser, at=inFront(place,1.55);
   const station=new B.TransformNode('Dresser gadget machine',scene);
-  station.position.set(-4.9,0,2.3);station.rotation.y=Math.PI/2;
+  station.position.set(place.x,0,place.z);station.rotation.y=place.yaw;
   const material=(name,color,roughness,glow)=>paint(scene,name,color,roughness,glow);
   const enamel=material('Dresser teal enamel','#254b57',.5),dark=material('Dresser dark panels','#142b35',.7);
   const brass=material('Dresser warm brass','#cfa05d',.35),steel=material('Dresser brushed metal','#9dacb4',.4);
@@ -110,10 +111,10 @@ export function createCustomizationStation(scene, shadows) {
   const merged=mergeStatic(station.getChildMeshes(false),{keep:(m)=>m===bust,cell:1e6,label:'Dresser'});
   for(const m of merged) shadows?.addShadowCaster(m,false);
   for(const m of [...merged,...station.getChildMeshes(false)]) m.freezeWorldMatrix();
-  const stand=new B.Vector3(-3.35,0,2.3);
+  const stand=new B.Vector3(at.x,0,at.z);
   return {
     stand,
-    blocker:{x:-4.9,z:2.3,hx:.85,hz:1.18,base:0,top:2.57},
+    blocker:{x:place.x,z:place.z,hx:.85,hz:1.18,base:0,top:2.57},
     inReach(pos) {return Math.abs(pos.y)<.3&&Math.hypot(pos.x-stand.x,pos.z-stand.z)<1.15;},
   };
 }

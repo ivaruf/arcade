@@ -20,16 +20,18 @@ The sky is four places, and one is showing at a time (`js/room.js`, `ZONES`):
 | Zone | Where | Games |
 | --- | --- | --- |
 | Spill sammen | round the main island (the welcome cloud) | Battle Maze, Fishtank, NeonFox, Lobbots, Geometry Pong, Starswing; and Spectacles |
-| Action | round the engine deck | Dam Break, Maxgear, HEIST, Sugarflip |
+| Fart og spenning | round the engine deck | Dam Break, Maxgear, HEIST, Sugarflip |
 | Ro og gåter | round the blossom garden | Swirls, MiniMaze, Zoodoku, Ordhagen |
 | Arkivet | round the library | Supermine, Supermine Adventure |
 
 Three portals stand on the main island. Walk through one and along its bridge
 into a bank of cloud, and when the mist clears you are walking in to a landing
 in another part of the sky, with its games in an arc ahead. You come back the
-way you went. `js/gates.js` moves you from the one bridge to the other where
+way you went. It happens on the planks and only there: flying past, or falling
+off the side, changes nothing. `js/gates.js` moves you from the one bridge to the other where
 the mist hides everything, which is why the zones can share coordinates; the
-portals, bridges and landings are `gateways.py`. *Alle spill* in the menu goes
+main island, portals, bridges and landings are `gateways.py`; the furniture's
+places are `FURNISH` in `js/room.js`. *Alle spill* in the menu goes
 straight to a machine. The newest game (last in `games.json`) has a second
 machine on the main island.
 
@@ -206,7 +208,7 @@ step. A file that fails to load leaves the old island and its old blockers.
 - **Battle Maze** (`battle_maze_island.py`): a keep, two gatehouses, the
   arena's inlaid sun and a maze to walk; two of the game's own knights duel on
   the sun (`battle-maze-duel.glb`, posed by `battle_maze_figures.mjs`).
-- **Portals and landings** (`gateways.py -- main|action|calm|archive`), on the
+- **The main island, portals and landings** (`gateways.py -- island|main|action|calm|archive`), on the
   helpers in `facets.py` that the labyrinth shares.
 - **Dam Break** (`dam_island_v2.py`): a slice cut from a level — banded
   terrain, the reservoir in the game's depth bands, a player-built crib dam

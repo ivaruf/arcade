@@ -731,8 +731,10 @@ function cross({ zone, turn, carry }) {
 
 /** The zone's own air, and the white of the cloud between them the deeper in it you are. */
 let mist = -1;
-function weather(p) {
-  const now = gates.mist(p);
+function weather(p, dt = Infinity) {
+  // Only for whoever walks the planks: a flyer is going nowhere, and would see nothing but white.
+  const goal = state.mode === 'walk' ? gates.mist(p) : 0;
+  const now = mist < 0 ? goal : mist + Math.max(-2 * dt, Math.min(2 * dt, goal - mist));
   if (now === mist) return;
   mist = now;
   const { air, hemi: light } = ZONE_LOOK[currentZone()];
@@ -1405,7 +1407,7 @@ function updateCamera(dt) {
 
   // On a bridge: low and close enough to follow through the portal instead of
   // over it, and lined up with the planks whichever way you are looking.
-  const bridge = gates.along(p);
+  const bridge = gates.along(p, onBridge);
   if (bridge && !dragging) {
     camera.beta = damp(camera.beta, 1.43, 4, dt);
     camera.radius = damp(camera.radius, 3.9, 4, dt);
@@ -1445,7 +1447,7 @@ function paintPlatform() {
 /** "Spill sammen · 6 spill", counting the machines that actually got a game. */
 function paintCount() {
   const zone = currentZone();
-  ui.hudCount.textContent = t('hud.count', t(`zone.${zone}`), cabinets.filter((c) => c.game && zoneOf(c.room) === zone).length);
+  ui.hudCount.textContent = t('hud.count', t(`zone.${zone}`), new Set(cabinets.filter((c) => c.game && zoneOf(c.room) === zone).map((c) => c.game)).size);
 }
 
 /** Who else is here, under it. Only while with others: alone, there is nothing to say. */
@@ -1496,7 +1498,8 @@ function render() {
         if (state.mode === 'fly') updateFly(dt);
         else updateWalk(dt);
         if (state.mode === 'walk') gates.rail(gopher.pivot.position);
-        const over = gates.crossing(gopher.pivot.position);
+        // Not before the mist has closed, for somebody who landed here from the air.
+        const over = state.mode === 'walk' && mist > 0.9 && gates.crossing(gopher.pivot.position);
         if (over) cross(over);
       }
       updatePlatform();
@@ -1538,8 +1541,8 @@ function render() {
     }
 
     updateCamera(dt);
-    weather(gopher.pivot.position);
-    gates.animate(dt, scene.fogDensity, camera.globalPosition);
+    weather(gopher.pivot.position, dt);
+    gates.animate(scene.fogDensity, camera.globalPosition);
     if (gopher) gopher.animate(time, dt, state);
     animateCabinets(cabinets, near, time);
     animateWorld(dt);

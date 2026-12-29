@@ -251,3 +251,11 @@ next island:
 them; hats likewise, one mould per item. Measured in headless Chrome on the welcome cloud, lighter tier: 526 draw calls
 alone, 619 with 20 test gophers, 645 with 12 in another run (what is in view varies). Drawn at once: 24 on full,
 12 on lighter, 4 on potato. No real device measured yet.
+
+## Four zones (2026-12-29)
+
+Only the zone you are in is drawn: a layer mask per zone (`js/room.js`), so a game added to another zone costs the
+welcome view nothing but memory. Lighter tier, headless, with the round main island: title 550 draw calls and 4.4 ms
+(495 before the zones, budget 400), the portals 490, all six islands of Spill sammen at once 795. Landings 338-449 and
+islands 123-235, measured the same day before the portals were simplified. Still over the title budget, as it was; the
+main island and the three portals are in view together there. No real device measured yet.

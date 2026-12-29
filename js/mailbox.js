@@ -75,7 +75,7 @@
  * reading is therefore a real habit with a real reason, not tidiness.
  * ========================================================================== */
 
-import { container, mergeStatic } from './room.js';
+import { FURNISH, inFront, container, mergeStatic } from './room.js';
 import { IS_TOUCH } from './controls.js';
 import { t, locale } from './i18n.js';
 
@@ -92,15 +92,12 @@ import { t, locale } from './i18n.js';
 export const POST_TO = 'https://forminit.com/f/9st7655jtog';
 
 /**
- * South-west corner of the welcome cloud, on the same wall as the parents sign
- * and the dresser and facing the same way they do (+X, into the island), so it
- * joins a row that already exists rather than starting a new one. Moving it is
- * this constant plus the stand and blocker below.
+ * On the main island beside the welcome board, facing in (room.js FURNISH).
  */
-const SPOT = { x: -4.9, z: 4.2, yaw: Math.PI / 2 };
+const SPOT = FURNISH.mailbox;
 
 /** Where the gopher stands to reach the door: a step out in front of it. */
-const STAND = { x: -3.85, z: 4.2 };
+const STAND = inFront(SPOT, 1.05);
 
 /** How long a letter is allowed to be. Long enough to explain a bug, short
  *  enough that nobody writes an essay into a box that answers by hand. */
@@ -284,8 +281,8 @@ export async function createMailbox(scene, shadows) {
 
   return {
     // Measured off the GLB rather than guessed: the box overhangs its post
-    // toward the door, so the footprint is not centred on the post itself.
-    blocker: { x: -4.81, z: 4.23, hx: .6, hz: .4, base: 0, top: 1.85 },
+    // toward the door. Square, because it stands at an angle.
+    blocker: { x: SPOT.x, z: SPOT.z, hx: .55, hz: .55, base: 0, top: 1.85 },
     inReach(p) {
       return Math.abs(p.y) < .3 && Math.hypot(p.x - STAND.x, p.z - STAND.z) < 1.05;
     },

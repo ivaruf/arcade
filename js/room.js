@@ -70,7 +70,7 @@ const ASSETS = './assets/3d/';
  */
 export const PLATFORMS = [
   // ---- the main island and what lies round it: the games you play together
-  { id: 'welcome', zone: 'together', name: 'The welcome cloud', x: [-6, 6], z: [-5, 5], y: 0 },
+  { id: 'welcome', zone: 'together', name: 'The welcome cloud', x: [-7.6, 7.6], z: [-7.6, 7.6], y: 0, round: 7.6 },
   { id: 'water', zone: 'together', name: 'The aquarium', x: [-6.5, 6.5], z: [-24, -14], y: -2.5 },
   { id: 'neonfox', zone: 'together', name: 'The neon arena', x: [-25, -13], z: [-24, -12], y: 2 },
   { id: 'lobbots', zone: 'together', name: 'The proving ground', x: [-25, -13], z: [12, 24], y: .5 },
@@ -128,10 +128,10 @@ export const BRIDGE = { from: 0, to: SEAM + 1.3, half: 0.85 };
 export const LANDING = 5.6; // radius
 const homeGate = (degrees) => ({ x: -Math.sin(turn(degrees)) * (LANDING - 0.5), z: -Math.cos(turn(degrees)) * (LANDING - 0.5), yaw: turn(degrees) });
 export const GATES = {
-  action: { main: { x: 2.55, z: -4.5, yaw: turn(154) }, home: homeGate(202) },
-  calm: { main: { x: -2.55, z: -4.5, yaw: turn(206) }, home: homeGate(-21) },
-  // Behind you as you arrive: there when you look for it, not front and centre.
-  archive: { main: { x: 4.15, z: 4.65, yaw: turn(18) }, home: homeGate(67) },
+  action: { main: { x: 3.96, z: -5.65, yaw: turn(145) }, home: homeGate(202) },
+  calm: { main: { x: -3.96, z: -5.65, yaw: turn(215) }, home: homeGate(-21) },
+  // To the side: there when you look for it, not front and centre.
+  archive: { main: { x: -6.9, z: 0, yaw: turn(270) }, home: homeGate(67) },
 };
 
 /** Where a point lies seen from a gate: metres `out` along the way you walk through it, and `side`ways. */
@@ -208,7 +208,23 @@ export function zoneAt(x, y, z, among = PLATFORMS) {
 }
 
 /** Where the gopher arrives, and where the world puts it back if it must. */
-export const SPAWN = { x: 0, y: 0, z: 2.6, yaw: Math.PI };
+export const SPAWN = { x: 0, y: 0, z: 1.4, yaw: Math.PI };
+
+/**
+ * Where the main island's furniture stands: everything at the edge, in two
+ * groups, and the middle kept open (the owner, 2026-12-29: "its very
+ * crowded"). To your left as you arrive, what you do to your gopher; behind
+ * you, what there is to read and write. Each faces inward, `yaw` being the
+ * way it looks.
+ */
+export const FURNISH = {
+  dresser: { x: 6.1, z: 1.5, yaw: -Math.PI / 2 },
+  pets: { x: 6.1, z: -1.3, yaw: -Math.PI / 2 },
+  parents: { x: -2.95, z: 6.1, yaw: turn(154) },
+  mailbox: { x: 2.95, z: 6.1, yaw: turn(-154) },
+};
+/** The place `d` metres in front of a piece of it. */
+export const inFront = ({ x, z, yaw }, d) => ({ x: x + Math.sin(yaw) * d, z: z + Math.cos(yaw) * d });
 
 /** Masts carrying each platform's name board; matches build_clouds.py. */
 export const BEACONS = {
@@ -265,7 +281,7 @@ const facingHub = (x, z) => Math.atan2(-x, -z);
 const stand = (x, z) => ({ x, z, yaw: facingHub(x, z) });
 
 /** Between the gates, facing the way you arrive. */
-export const NEWEST = { x: 0, z: -4.0, yaw: 0 };
+export const NEWEST = { x: 0, z: -6.3, yaw: 0 };
 
 export const SLOTS = {
   // Land by the brazier, walk past the duel, and play with your back to it, the
@@ -566,12 +582,6 @@ const FURNITURE = [
   { x: -22, z: 2, hx: 0.8, hz: 0.75, top: 4.91, base: 1.5 },
   { x: -21.75, z: .72, hx: .55, hz: .4, top: 3, base: 1.5 },
   { x: -18.35, z: 3.48, hx: 2.15, hz: .3, top: 3.6, base: 1.5 },
-  // welcome cloud: two benches and the side welcome board. The signpost's
-  // blocker went with the signpost — the islands ring the hub now, so there is
-  // nothing left to point at.
-  { x: -4.6, z: -1.0, hx: 0.4, hz: 1.05, top: 0.46 },
-  { x: 4.6, z: -.385, hx: 0.4, hz: 1.05, top: 0.46 },
-  { x: 4.95, z: -3.25, hx: 0.22, hz: 1.28, top: 3.1 },
   // the aquarium: the tank, and the stools you watch from
   { x: -3.6, z: -19, hx: 1.1, hz: 3.8, top: 1.3, base: -2.5 },
   ...[-21.7, -19.9, -18.1, -16.3].map((z) => ({ x: 1.4, z, hx: 0.3, hz: 0.3, top: -1.8, base: -2.5 })),
@@ -763,14 +773,51 @@ export const ISLAND_MODELS = [
     blockers: [],
   },
   {
+    // The main island: a round deck with the arcade's cloud in the middle and a
+    // trail in each portal's colour from there to it. gateways.py, like the
+    // portals. The cloud-world's own, square and half the size, goes.
+    id: 'welcome',
+    zone: 'together',
+    file: 'main-island.glb?v=1',
+    replaces: ['Welcome '],
+    blockers: [
+      { zone: 'together', x: 6.73, z: -2.62, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 6.5, z: -3.14, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 6.24, z: -3.64, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 5.93, z: -4.12, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -5.93, z: -4.12, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.24, z: -3.64, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.5, z: -3.14, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.73, z: -2.62, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.82, z: 2.37, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.62, z: 2.87, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.39, z: 3.36, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -6.12, z: 3.83, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -5.82, z: 4.27, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -5.48, z: 4.7, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -5.12, z: 5.09, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 5.63, z: 4.52, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 5.97, z: 4.06, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 6.27, z: 3.58, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 6.53, z: 3.08, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: 6.58, z: -1.89, hx: 0.16, hz: 0.16, top: 2.4, base: 0 },
+      { zone: 'together', x: -6.58, z: -1.89, hx: 0.16, hz: 0.16, top: 2.4, base: 0 },
+      { zone: 'together', x: -4.22, z: 5.4, hx: 0.16, hz: 0.16, top: 2.4, base: 0 },
+      { zone: 'together', x: 4.22, z: 5.4, hx: 0.16, hz: 0.16, top: 2.4, base: 0 },
+      { zone: 'together', x: 4.38, z: 4.38, hx: 0.8, hz: 0.8, top: 0.46, base: 0 },
+      { zone: 'together', x: -4.38, z: 4.38, hx: 0.8, hz: 0.8, top: 0.46, base: 0 },
+      { zone: 'together', x: 0, z: 6.75, hx: 1.28, hz: 0.22, top: 1.85, base: 0 },
+    ],
+  },
+  {
     // The three portals off the main island, their bridges and the cloud they
     // run into. gateways.py builds this and the landings; js/gates.js hangs
-    // the names and the light, turns the wheels and thins the cloud.
+    // the names and the light, and thins the cloud.
     id: 'portals',
     zone: 'together',
     file: 'portals.glb?v=1',
     replaces: [],
-    dynamic: /^(Turning gear|Cloud bank)/,
+    dynamic: /^Cloud bank/,
     blockers: [],
   },
   {
@@ -779,7 +826,7 @@ export const ISLAND_MODELS = [
     zone: 'action',
     file: 'landing-action.glb?v=1',
     replaces: [],
-    dynamic: /^(Turning gear|Cloud bank)/,
+    dynamic: /^Cloud bank/,
     blockers: [
       { zone: 'action', x: -2.13, z: 3.68, hx: 0.85, hz: 0.85, top: 2, base: 0 },
       { zone: 'action', x: 4.14, z: 1.34, hx: 0.95, hz: 0.75, top: 1.5, base: 0 },
@@ -793,7 +840,7 @@ export const ISLAND_MODELS = [
     zone: 'calm',
     file: 'landing-calm.glb?v=1',
     replaces: [],
-    dynamic: /^(Turning gear|Cloud bank)/,
+    dynamic: /^Cloud bank/,
     blockers: [
       { zone: 'calm', x: 3.72, z: -0.46, hx: 0.85, hz: 0.85, top: 0.3, base: 0 },
       { zone: 'calm', x: -1.54, z: -4.01, hx: 0.28, hz: 0.28, top: 2.9, base: 0 },
@@ -810,7 +857,7 @@ export const ISLAND_MODELS = [
     zone: 'archive',
     file: 'landing-archive.glb?v=1',
     replaces: [],
-    dynamic: /^(Turning gear|Cloud bank)/,
+    dynamic: /^Cloud bank/,
     blockers: [
       { zone: 'archive', x: -4.72, z: -0.08, hx: 0.23, hz: 0.84, top: 2.15, base: 0 },
       { zone: 'archive', x: -4.28, z: 1.99, hx: 0.53, hz: 0.89, top: 2.45, base: 0 },
@@ -952,8 +999,7 @@ export async function buildWorld(scene) {
   }
 
   // Now that every material is final, fold the static sky into a few hundred
-  // meshes (see mergeStatic). The sideboard lettering stays loose because
-  // signs.js finds it by name and switches it off; the fish and gears because
+  // meshes (see mergeStatic). The fish and gears stay loose because
   // they move; anything an animation group drives for the same reason.
   const animated = new Set();
   for (const group of held.animationGroups) {
@@ -962,8 +1008,7 @@ export async function buildWorld(scene) {
       if (target?.getChildMeshes) { animated.add(target); for (const c of target.getChildMeshes()) animated.add(c); }
     }
   }
-  const keep = (m) => dynamicMeshes.has(m) || swimmers.movingMeshes.has(m) || gears.movingMeshes.has(m) || animated.has(m) ||
-    /^Welcome sideboard (Brand|Arcade|Guide)/.test(m.name);
+  const keep = (m) => dynamicMeshes.has(m) || swimmers.movingMeshes.has(m) || gears.movingMeshes.has(m) || animated.has(m);
   const worldMeshes = [...held.meshes, ...islandMeshes];
   const skyMerged = mergeStatic(worldMeshes, { keep, label: 'Sky' });
   for (const one of skyMerged) one.freezeWorldMatrix();

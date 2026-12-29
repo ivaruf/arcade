@@ -177,26 +177,23 @@ function raiseNewSign(scene, tint) {
   for (const mesh of sign.getChildMeshes()) mesh.freezeWorldMatrix();
 }
 
-/** Reface the existing sideboard, preserving its legs and collision footprint. */
+/** The lettering on the board behind you as you arrive (main_island() in gateways.py). */
 function raiseWelcomeSign(scene) {
-  for (const mesh of scene.meshes) {
-    if (/^Welcome sideboard (Brand|Arcade|Guide)/.test(mesh.name)) mesh.setEnabled(false);
-  }
-  const texture = new BABYLON.DynamicTexture('welcome:version', { width: 1536, height: 1280 }, scene, true);
+  const texture = new BABYLON.DynamicTexture('welcome:version', { width: 1536, height: 800 }, scene, true);
   const ctx = texture.getContext();
   const draw = () => {
-    enamel(ctx, 1536, 1280, '#82ebd7');
+    enamel(ctx, 1536, 800, '#82ebd7');
     ctx.fillStyle = '#a9c8c4';
-    lettering(ctx, t('sign.welcome'), 768, 220, 1260, 55, 550);
+    lettering(ctx, t('sign.welcome'), 768, 125, 1260, 52, 550);
     ctx.fillStyle = '#fff8e9';
-    lettering(ctx, 'Gopher Cloud', 768, 455, 1280, 154, 750);
+    lettering(ctx, 'Gopher Cloud', 768, 275, 1280, 150, 750);
     ctx.fillStyle = '#82ebd7';
-    lettering(ctx, `${globalThis.GOPHER_CLOUD_VERSION}  —  BETA`, 768, 680, 1250, 94, 650);
+    lettering(ctx, `${globalThis.GOPHER_CLOUD_VERSION}  —  BETA`, 768, 430, 1250, 84, 650);
     ctx.strokeStyle = '#567b77'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(270, 845); ctx.lineTo(1266, 845); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(270, 525); ctx.lineTo(1266, 525); ctx.stroke();
     ctx.fillStyle = '#cfddd6';
-    lettering(ctx, t('sign.fly'), 768, 985, 1230, 66, 550);
-    lettering(ctx, t('sign.find'), 768, 1090, 1230, 43, 450);
+    lettering(ctx, t('sign.fly'), 768, 610, 1230, 66, 550);
+    lettering(ctx, t('sign.find'), 768, 700, 1230, 46, 450);
     texture.update();
   };
   texture.hasAlpha = false;
@@ -209,9 +206,8 @@ function raiseWelcomeSign(scene) {
   mat.emissiveColor = BABYLON.Color3.Black();
   mat.emissiveTexture = texture;
   mat.diffuseColor = mat.specularColor = BABYLON.Color3.Black();
-  const face = BABYLON.MeshBuilder.CreatePlane('welcome:version face', { width: 2.30, height: 1.92 }, scene);
-  face.position.set(4.815, 2.0, -3.25);
-  face.rotation.y = Math.PI / 2; // Front faces inward, toward the island centre.
+  const face = BABYLON.MeshBuilder.CreatePlane('welcome:version face', { width: 2.30, height: 1.20 }, scene);
+  face.position.set(0, 1.12, 6.75 - 0.125); // its front is toward the island's middle
   face.material = mat;
   face.isPickable = false;
   for (const layer of scene.effectLayers || []) layer.addExcludedMesh?.(face);

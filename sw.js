@@ -140,6 +140,7 @@ const PRELOAD_HEAVY = [
   './assets/3d/lobbots-island.glb?v=4',
   './assets/3d/battle-maze-island.glb?v=1',
   './assets/3d/battle-maze-duel.glb?v=1',
+  './assets/3d/main-island.glb?v=1',
   './assets/3d/portals.glb?v=1',
   './assets/3d/landing-action.glb?v=1',
   './assets/3d/landing-calm.glb?v=1',

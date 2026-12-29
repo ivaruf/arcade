@@ -1,10 +1,10 @@
 import './parents-scroll.js';
-import { mergeStatic } from './room.js';
+import { FURNISH, inFront, mergeStatic } from './room.js';
 import { t } from './i18n.js';
 /** Only the title appears in-world; the full philosophy lives in the HTML dialog. */
 export function createParentsSign(scene) {
   const B=BABYLON,root=new B.TransformNode('Parents and guardians sign',scene);
-  root.position.set(-4.9,0,-3.3);root.rotation.y=Math.PI/2;
+  const place=FURNISH.parents,stand=inFront(place,1.05);root.position.set(place.x,0,place.z);root.rotation.y=place.yaw;
   function paint(name,hex,metal=0){const m=new B.PBRMaterial(name,scene);m.albedoColor=B.Color3.FromHexString(hex).toLinearSpace();m.metallic=metal;m.roughness=.6;return m;}
   const teal=paint('Parents sign enamel','#203f47'),brass=paint('Parents sign edging','#b9a06e',.3);
   function box(name,width,height,depth,x,y,z,mat){
@@ -35,6 +35,6 @@ export function createParentsSign(scene) {
   // being kept out of the glow), and nothing on a sign ever moves.
   const merged=mergeStatic(root.getChildMeshes(false),{cell:1e6,label:'Parents sign'});
   for(const m of [...merged,...root.getChildMeshes(false)])m.freezeWorldMatrix();
-  return {blocker:{x:-4.9,z:-3.3,hx:.22,hz:.92,base:0,top:2.10},
-    inReach(p){return Math.abs(p.y)<.3&&Math.hypot(p.x+3.85,p.z+3.3)<1.05;}};
+  return {blocker:{x:place.x,z:place.z,hx:.85,hz:.5,base:0,top:2.10},
+    inReach(p){return Math.abs(p.y)<.3&&Math.hypot(p.x-stand.x,p.z-stand.z)<1.05;}};
 }
