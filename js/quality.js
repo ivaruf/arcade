@@ -540,7 +540,7 @@ function buildStats({ engine, scene }) {
   const box = document.createElement('pre');
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:fixed;z-index:36;margin:0;pointer-events:none;' +
-    'top:calc(max(12px, env(safe-area-inset-top)) + 58px);left:max(14px, env(safe-area-inset-left));' +
+    'top:calc(max(12px, env(safe-area-inset-top)) + 90px);left:max(14px, env(safe-area-inset-left));' +
     'padding:6px 8px;border-radius:6px;background:rgba(8,14,24,.72);color:#bfffe9;' +
     'font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre';
   document.body.append(box);

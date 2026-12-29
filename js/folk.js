@@ -6,7 +6,9 @@
  * So the model is folded once into one mesh per joint (body, head, two arms,
  * two legs, tail, cloud), painted by vertex (moving.js foldRigid), and every
  * gopher is instances of those eight on joints of its own. Hats are the same:
- * built once per item, worn as instances.
+ * built once per item, folded to one painted mesh and worn as instances. Left
+ * at one mesh per colour they were 168 of the 190 draw calls twenty gophers
+ * cost (2026-12-29); they give up only their own degree of gloss.
  *
  * What a remote gopher gives up against yours (gopher.js): it does not blink,
  * its scarf hangs still, and its walk is read off how fast it is moving.
@@ -20,7 +22,7 @@ import { tier } from './quality.js';
 
 const DRAWN = { full: 24, lighter: 12, potato: 4 };
 export const drawn = () => DRAWN[tier()] ?? 12;
-const NAMED = 14, NAME_RANGE = 16; // how many names at once, and how near in metres
+const NAMED = 14, NAME_RANGE = 16, NAME_HIGH = 22; // how many names at once, how near in metres, and a tag's height in px
 const JOINTS = ['Body', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR', 'Tail', 'Cloud'];
 const PARENT = { Head: 'Body', ArmL: 'Body', ArmR: 'Body', LegL: 'Body', LegR: 'Body', Tail: 'Body' };
 const LIFT = 0.2759; // how much higher the riding model stands than the walking one
@@ -74,11 +76,17 @@ export async function createFolk(scene, shadows, names) {
   const dummy = new B.TransformNode('folk:hats', scene);
   const paints = new Map();
   const wardrobe = makeAccessories(dummy, scene, null, { fold: true, materials: paints });
+  const felt = whiteCopy(fur, 'folkHat');
+  felt.roughness = 0.45;
+  const lit = (m) => m.material.name !== 'Glass highlight' && m.material.emissiveColor.toLuminance() > 0;
   const made = {};
   function mould(id) {
     if (made[id]) return made[id];
     wardrobe.set({ ...Object.fromEntries(Object.keys(made).map((k) => [k, true])), [id]: true });
-    made[id] = wardrobe.nodes[id].getChildMeshes(false).filter((m) => m.getTotalVertices() > 0);
+    const all = wardrobe.nodes[id].getChildMeshes(false).filter((m) => m.getTotalVertices() > 0);
+    for (const m of all) m.setParent(null); // as above: folding one must not take another with it
+    const one = foldRigid(wardrobe.nodes[id], all.filter((m) => !lit(m)), felt, `hat ${id}`);
+    made[id] = one ? [one, ...all.filter((m) => !m.isDisposed())] : all;
     for (const m of made[id]) { m.computeWorldMatrix(true); m.isVisible = false; }
     return made[id];
   }
@@ -160,7 +168,7 @@ export async function createFolk(scene, shadows, names) {
     el.className = 'folk-name';
     el.hidden = true;
     names.append(el);
-    return { el, id: 0, text: '' };
+    return { el, text: '', x: 0, y: 0, w: 0 };
   });
   const over = new B.Vector3(), screen = new B.Vector3(), one = B.Matrix.Identity();
   let crowdWas = null, list = [], sorted = -1;
@@ -229,10 +237,19 @@ export async function createFolk(scene, shadows, names) {
       if (d > NAME_RANGE || d < 1) continue;
       B.Vector3.ProjectToRef(over, one, scene.getTransformMatrix(), view, screen);
       if (screen.z < 0 || screen.z > 1) continue;
-      const tag = tags[used++];
-      if (tag.text !== f.name) tag.el.textContent = tag.text = f.name;
+      const tag = tags[used], x = screen.x * sx, y = screen.y * sy;
       tag.el.hidden = false;
-      tag.el.style.transform = `translate(-50%, -100%) translate(${(screen.x * sx).toFixed(1)}px, ${(screen.y * sy).toFixed(1)}px)`;
+      if (tag.text !== f.name) { tag.el.textContent = tag.text = f.name; tag.w = tag.el.offsetWidth; }
+      // In a crowd the nearest keep their names. One already showing may be
+      // covered a little before it goes, or names would blink at the edge.
+      const give = g.named ? 0.7 : 1;
+      let clear = true;
+      for (let i = 0; i < used && clear; i++) clear = Math.abs(tags[i].x - x) > (tags[i].w + tag.w) / 2 * give || Math.abs(tags[i].y - y) > NAME_HIGH * give;
+      g.named = clear;
+      if (!clear) continue; // the next one takes this tag, or the loop below hides it
+      tag.x = x; tag.y = y;
+      used++;
+      tag.el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       tag.el.style.opacity = Math.min(1, (NAME_RANGE - d) / 4).toFixed(2);
     }
     for (; used < NAMED; used++) tags[used].el.hidden = true;
