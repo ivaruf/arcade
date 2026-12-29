@@ -2,7 +2,7 @@
  * local.mjs — our own matchmaker, for tests: worker.js's Door behind a small
  * WebSocket server, so what is tested is what would be deployed. No packages.
  *
- *   node tools/match/local.mjs [port] [host]     8795, this machine only
+ *   node tools/match/local.mjs [port] [address]     8795; this machine, and that address too
  */
 import http from 'node:http';
 import { createHash } from 'node:crypto';
@@ -13,7 +13,7 @@ export function serve({ port = 8795, host = '127.0.0.1' } = {}) {
   const open = new Set();
   const door = new Door({ getWebSockets: () => [...open] });
   const server = http.createServer((_, res) => res.writeHead(426).end());
-  server.on('upgrade', (req, socket) => {
+  const upgrade = (req, socket) => {
     // Any page this machine or the tailnet serves on 7777, and nothing on the public web.
     if (!/^http:\/\/(localhost|127\.0\.0\.1|100\.[\d.]+|192\.168\.[\d.]+|[a-z0-9-]+)(:\d+)?$/.test(req.headers.origin ?? '')) return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     const key = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -50,11 +50,14 @@ export function serve({ port = 8795, host = '127.0.0.1' } = {}) {
     });
     open.add(ws);
     door.enter(ws, Number(new URL(req.url, 'http://x').searchParams.get('id')));
-  });
-  return new Promise((r) => server.listen(port, host, () => r({ server, open, port: server.address().port })));
+  };
+  server.on('upgrade', upgrade);
+  return new Promise((r) => server.listen(port, host, () => r({ server, open, upgrade, port: server.address().port })));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { port } = await serve({ port: +(process.argv[2] ?? 8795), host: process.argv[3] });
+  const { port, upgrade } = await serve({ port: +(process.argv[2] ?? 8795) }), also = process.argv[3];
+  // One door, two ways to it: a phone on the tailnet meets whoever sits at localhost.
+  if (also) http.createServer((_, res) => res.writeHead(426).end()).on('upgrade', upgrade).listen(port, also);
   console.log(`matchmaker for tests on ${port}`);
 }
