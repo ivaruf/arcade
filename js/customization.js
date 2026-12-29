@@ -26,7 +26,7 @@ export function createCustomizationStation(scene, shadows) {
   for(const m of station.getChildMeshes(false)) m.freezeWorldMatrix();
   const stand=new B.Vector3(at.x,0,at.z);
   return {
-    stand,
+    stand, yaw:place.yaw,
     blocker:{x:place.x,z:place.z,hx:.8,hz:1.1,base:0,top:2.9},
     inReach(pos) {return Math.abs(pos.y)<.3&&Math.hypot(pos.x-stand.x,pos.z-stand.z)<1.15;},
   };

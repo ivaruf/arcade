@@ -495,7 +495,7 @@ async function boot() {
   cabinets = await placeCabinets(scene, shadows, machines);
   const before = new Set([...scene.meshes, ...scene.particleSystems]);
   customizationStation = createCustomizationStation(scene, shadows);
-  pets = createPets(scene);
+  pets = await createPets(scene, shadows);
   parentsSign = createParentsSign(scene);
   mailbox = await createMailbox(scene, shadows);
   letter = createLetterPanel({
@@ -1366,7 +1366,14 @@ scene.onPointerObservable.add((info) => {
 
 let onBridge = false;
 function updateCamera(dt) {
-  if (phase === 'pets' || phase === 'reading' || phase === 'writing' || phase === 'taking') return;
+  if (phase === 'pets') {
+    // The gopher and whoever stands beside it, in the middle of the pane.
+    const over = pets.pose(dt, time), { stand, yaw } = pets;
+    cameraTarget.position.set(stand.x + Math.cos(yaw) * over, .72, stand.z - Math.sin(yaw) * over);
+    camera.radius = Math.max(3.1, (.5 + over * 1.1) / (Math.tan(camera.fov / 2) * outfitAspect));
+    return;
+  }
+  if (phase === 'reading' || phase === 'writing' || phase === 'taking') return;
   // While a coin is in the machine the camera belongs to updateDive, and two
   // things writing alpha in one frame is a fight neither wins.
   if (phase === 'customizing') {
@@ -1946,6 +1953,7 @@ function guardOpeningTap(dialog) {
 const outfitDialog = $('customize-dialog');
 const inventory = $('outfit-items');
 const outfitPane = outfitDialog.querySelector('.outfit-preview');
+const petPane = $('pets-dialog').querySelector('.pet-preview');
 
 /**
  * Put the render where the dialog left a hole for it, whatever shape that is.
@@ -1967,9 +1975,9 @@ const outfitPane = outfitDialog.querySelector('.outfit-preview');
  * that is true in every case.
  */
 function fitOutfitPreview() {
-  if (phase !== 'customizing') return;
+  if (phase !== 'customizing' && phase !== 'pets') return;
   const stage = ui.canvas.getBoundingClientRect();
-  const pane = outfitPane.getBoundingClientRect();
+  const pane = (phase === 'pets' ? petPane : outfitPane).getBoundingClientRect();
   if (!stage.width || !stage.height || !pane.width || !pane.height) return;
   camera.viewport = new BABYLON.Viewport(
     (pane.left - stage.left) / stage.width,
@@ -1979,7 +1987,7 @@ function fitOutfitPreview() {
   );
   outfitAspect = pane.width / pane.height;
 }
-new ResizeObserver(fitOutfitPreview).observe(outfitPane);
+for (const pane of [outfitPane, petPane]) new ResizeObserver(fitOutfitPreview).observe(pane);
 for (const item of ACCESSORIES) {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'outfit-item'; button.dataset.accessory = item.id;
@@ -2018,20 +2026,30 @@ function paintOutfit() {
     return `${t(`slot.${slot}`)}: ${on ? t(`acc.${on.id}`) : t('outfit.empty')}`;
   }).join(' · ');
 }
+/** The gopher in front of a shop with its back to it, and the camera in front of the gopher, for a dialog with a window. */
+function takeStage({ stand, yaw }) {
+  document.body.classList.add('dressing-room');
+  state.vx = state.vz = 0; state.speed01 = 0;
+  gopher.pivot.position.copyFrom(stand);
+  state.yaw = yaw; gopher.pivot.rotation.y = yaw;
+  outfitCamera = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, viewport: camera.viewport };
+  camera.detachControl();
+  camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+  cameraTarget.position.copyFrom(stand);
+  cameraTarget.position.y += .85;
+  camera.alpha = Math.PI / 2 - yaw; camera.beta = 1.30;
+}
+function leaveStage() {
+  input.clear(); phase = 'floor';
+  document.body.classList.remove('dressing-room');
+  Object.assign(camera, outfitCamera); outfitCamera = null;
+  camera.attachControl(ui.canvas, false); ui.canvas.focus();
+}
 function openCustomization() {
   if (phase !== 'floor' || !nearCustomization) return;
   panelOpenedAt = performance.now();
   phase = 'customizing'; input.clear(); ui.prompt.hidden = true;
-  document.body.classList.add('dressing-room');
-  state.vx = state.vz = 0; state.speed01 = 0;
-  gopher.pivot.position.copyFrom(customizationStation.stand);
-  state.yaw = 0; gopher.pivot.rotation.y = 0;
-  outfitCamera = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, viewport: camera.viewport };
-  camera.detachControl();
-  camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-  cameraTarget.position.copyFrom(gopher.pivot.position);
-  cameraTarget.position.y += .85;
-  camera.alpha = Math.PI / 2; camera.beta = 1.30;
+  takeStage(customizationStation); pets.hide();
   // The pane has no box until the dialog is open, so the fit comes after it.
   paintOutfit(); outfitDialog.showModal(); fitOutfitPreview(); inventory.firstElementChild.focus();
   accessoryPreviews().then(images => {
@@ -2049,10 +2067,7 @@ function openCustomization() {
 function closeCustomization() {
   meeting.crowd?.relook({ worn: wornNow() });
   if (phase !== 'customizing') return;
-  outfitDialog.close(); input.clear(); phase = 'floor';
-  document.body.classList.remove('dressing-room');
-  Object.assign(camera, outfitCamera); outfitCamera = null;
-  camera.attachControl(ui.canvas, false); ui.canvas.focus();
+  outfitDialog.close(); leaveStage();
 }
 $('outfit-clear').addEventListener('click', () => {
   if (phase !== 'customizing') return;
@@ -2077,14 +2092,8 @@ function openPets() {
   if (phase !== 'floor' || !nearPets) return;
   panelOpenedAt = performance.now();
   phase = 'pets'; input.clear(); ui.prompt.hidden = true;
-  state.vx = state.vz = 0; state.speed01 = 0;
-  camera.detachControl();
-  camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
-  document.body.classList.add('choosing-pet');
-  pets.open(() => {
-    input.clear(); phase = 'floor'; document.body.classList.remove('choosing-pet');
-    camera.attachControl(ui.canvas, false); ui.canvas.focus();
-  });
+  takeStage(pets);
+  pets.open(leaveStage); fitOutfitPreview();
 }
 
 function sitOnSeat(seat) {

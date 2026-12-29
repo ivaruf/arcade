@@ -259,3 +259,6 @@ welcome view nothing but memory. Lighter tier, headless, with the round main isl
 (495 before the zones, budget 400), the portals 490, all six islands of Spill sammen at once 795. Landings 338-449 and
 islands 123-235, measured the same day before the portals were simplified. Still over the title budget, as it was; the
 main island and the three portals are in view together there. No real device measured yet.
+
+The two shops moved into main-island.glb and the pets became models with two shared materials (`pets.glb`, 2026-12-29):
+title 507, the portals 480. The probe has no pet walking along; a visitor does, about ten draw calls and their shadows.

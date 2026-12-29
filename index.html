@@ -299,25 +299,24 @@
 </dialog>
 
 <dialog id="pets-dialog" aria-labelledby="pets-title">
-  <section class="pet-preview" aria-label="Levende 3D-bilde av kjæledyret" data-i18n-aria="pets.preview">
-    <canvas aria-label="Det valgte dyret på sin egen sky" data-i18n-aria="pets.canvas"></canvas>
-    <span>Skyvennen din</span>
-  </section>
+  <section class="pet-preview" aria-label="Gopheren din og kjæledyret" data-i18n-aria="pets.preview"><p id="pet-status" role="status"></p></section>
   <section class="pet-picker">
-    <header><p class="pet-eyebrow" data-i18n="pets.eyebrow">LITT SELSKAP</p><h2 id="pets-title" data-i18n="pets.title">Kjæledyr</h2><p data-i18n="pets.intro">Velg en venn som følger deg, både til fots og i lufta.</p></header>
+    <header><h2 id="pets-title" data-i18n="pets.title">Kjæledyr</h2><p data-i18n="pets.intro">Velg en venn som følger deg, både til fots og i lufta.</p></header>
     <div class="pet-choices" role="group" aria-label="Velg skyvennen din" data-i18n-aria="pets.group">
-      <button type="button" data-pet="pip" aria-pressed="false"><strong>Pip</strong><span data-i18n="pets.pip">Kanin med bladører · bomullshale</span></button>
-      <button type="button" data-pet="noodle" aria-pressed="false"><strong>Noodle</strong><span data-i18n="pets.noodle">Aksolotl med frynser · svingende finnehale</span></button>
-      <button type="button" data-pet="nyan" aria-pressed="false"><strong>Nyan Cat</strong><span data-i18n="pets.nyan">Bakverkskatt · regnbuestripe når den flyr</span></button>
-      <button type="button" data-pet="" aria-pressed="true"><strong data-i18n="pets.none">Ingen kjæledyr</strong><span data-i18n="pets.solo">Reis alene</span></button>
+      <button type="button" data-pet="pip" aria-pressed="false"><img src="./assets/pets/pip.webp" alt="" width="128" height="128"/><strong>Pip</strong><span data-i18n="pets.pip">Kanin med bladører</span></button>
+      <button type="button" data-pet="noodle" aria-pressed="false"><img src="./assets/pets/noodle.webp" alt="" width="128" height="128"/><strong>Noodle</strong><span data-i18n="pets.noodle">Aksolotl med fjærgjeller</span></button>
+      <button type="button" data-pet="nyan" aria-pressed="false"><img src="./assets/pets/nyan.webp" alt="" width="128" height="128"/><strong>Nyan Cat</strong><span data-i18n="pets.nyan">Flyr med regnbue</span></button>
+      <button type="button" data-pet="puff" aria-pressed="false"><img src="./assets/pets/puff.webp" alt="" width="128" height="128"/><strong>Puff</strong><span data-i18n="pets.puff">Liten drage med vinger</span></button>
+      <button type="button" data-pet="mochi" aria-pressed="false"><img src="./assets/pets/mochi.webp" alt="" width="128" height="128"/><strong>Mochi</strong><span data-i18n="pets.mochi">Kapybara med mandarin</span></button>
+      <button type="button" data-pet="" aria-pressed="false"><img src="./assets/pets/none.webp" alt="" width="128" height="128"/><strong data-i18n="pets.none">Ingen kjæledyr</strong><span data-i18n="pets.solo">Bare gopheren</span></button>
     </div>
-    <footer><p id="pet-status" role="status"></p><button type="button" data-pet-done data-i18n="pets.done">Ferdig</button></footer>
+    <button type="button" class="neon" data-pet-done data-i18n="pets.done">Ferdig</button>
   </section>
 </dialog>
 
 <dialog id="customize-dialog" aria-labelledby="customize-title">
   <section class="outfit-preview" aria-label="Levende bilde av gopheren" data-i18n-aria="outfit.preview">
-    <div class="outfit-preview-heading"><span class="outfit-eyebrow" data-i18n="outfit.eyebrow">UTKLEDNINGSROMMET</span><h2 data-i18n="outfit.yours">Gopheren din</h2></div>
+    <div class="outfit-preview-heading"><h2 data-i18n="outfit.yours">Gopheren din</h2></div>
     <div class="outfit-turn"><button id="outfit-left" type="button" aria-label="Snu gopheren mot venstre" data-i18n-aria="outfit.left">↶</button><span data-i18n="outfit.look">Ta en titt rundt</span><button id="outfit-right" type="button" aria-label="Snu gopheren mot høyre" data-i18n-aria="outfit.right">↷</button></div>
   </section>
   <section class="outfit-inventory">

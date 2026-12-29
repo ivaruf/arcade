@@ -837,7 +837,7 @@ MIRROR = -72
 
 
 def shop_pets(at):
-    """A cottage with a garden in it: a shingled gable, a picket fence and a place of its own for each of the three."""
+    """A cottage with a garden in it: a shingled gable, a picket fence and a place of its own for each of the five (SEATS in js/pets.js)."""
     box(0, .05, .02, 2.12, .1, 1.42, OLD[1], 'stone', at, .03)
     box(0, .12, .02, 2.02, .05, 1.32, GRASS[0], 'cloth', at, .015)
     # walls
@@ -943,14 +943,17 @@ def shop_pets(at):
     turned(16, [(.5, .26), (.53, .33), (.58, .345), (.62, .32), (.635, .22)], L('#e99bb4'), 'cloth', o)
     turned(16, [(.565, .352), (.585, .352)], GOLD, 'cloth', o)
     # what they eat and play with
-    for x, col in ((-.22, L('#3f8b8d')), (.2, ROSE)):
-        b = lambda p, x=x: at((p[0] + x, p[1], p[2] + .46))
+    for x, col in ((-.42, L('#3f8b8d')),):
+        b = lambda p, x=x: at((p[0] + x, p[1], p[2] + .5))
         turned(12, [(.14, .105), (.2, .085), (.2, .07), (.18, .06)], col, 'metal', b)
         turned(8, [(.178, .066), (.2, .04)], L('#8a5a36'), 'cloth', b)
-    ball(at, 0, .205, .56, .062, L('#e3b23f'), 'cloth', 10)
-    box(0, 1.27, -.5, .56, .03, .14, WOODS[3], 'cloth', at, .008)
+    ball(at, .4, .205, .5, .062, L('#e3b23f'), 'cloth', 10)
+    box(.55, 1.27, -.5, .56, .03, .14, WOODS[3], 'cloth', at, .008)
+    box(-.55, 1.28, -.37, .66, .04, .36, WOODS[3], 'cloth', at, .012)  # Puff's perch
+    for x in (-.8, -.3):
+        rod(at((x, 1.26, -.24)), at((x, 1.02, -.54)), .02, WOODS[1], 'cloth')
     for x, h, col in ((-.2, .16, L('#cf6f5c')), (-.07, .2, L('#5b9a8b')), (.07, .14, GOLD), (.2, .18, PLUM)):
-        b = lambda p, x=x: at((p[0] + x, p[1], p[2] - .5))
+        b = lambda p, x=x: at((p[0] + x + .55, p[1], p[2] - .5))
         turned(10, [(1.285, .05), (1.285 + h, .05)], col, 'cloth', b)
         turned(10, [(1.285 + h, .055), (1.31 + h, .055)], BRASS_HI, 'metal', b)
     # green, at the feet and up one post

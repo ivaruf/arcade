@@ -7,3 +7,8 @@
 # would ship as an orphan. It stays untracked so the first conversation the
 # mailbox ever held keeps working on the machine it happened on.
 mail/gc-w47c-zz9n-hqy1.json
+
+# Finder, Python and Blender leave these beside the work.
+.DS_Store
+__pycache__/
+*.blend1

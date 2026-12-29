@@ -778,7 +778,7 @@ export const ISLAND_MODELS = [
     // portals. The cloud-world's own, square and half the size, goes.
     id: 'welcome',
     zone: 'together',
-    file: 'main-island.glb?v=3',
+    file: 'main-island.glb?v=4',
     replaces: ['Welcome '],
     blockers: [
       { zone: 'together', x: 6.73, z: -2.62, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
