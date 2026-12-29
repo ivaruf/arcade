@@ -329,7 +329,9 @@ shadows.getShadowMap().getCustomRenderList = (layer, list, count) => {
   const half = SHADOW.span / 2;
   for (let i = 0; i < count; i++) {
     const mesh = list[i];
-    if (!mesh) continue;
+    // Nor from a zone that is not showing: the take-home machines are instances of one body, so a hidden one
+    // asked for its shadow was drawn with the rest, in mid air, whenever the first one was in view.
+    if (!mesh || !(mesh.layerMask & camera.layerMask)) continue;
     const sphere = mesh.getBoundingInfo().boundingSphere;
     const c = sphere.centerWorld;
     const r = sphere.radiusWorld;
@@ -412,15 +414,15 @@ const easeCamera = (beta, radius, seconds, alpha = null) => {
 };
 
 /**
- * Watching a rocket go up. The bursts happen six to eight metres over the far
- * side of Spectacles (rockets.js), well above anything the shoulder camera
- * frames, so the rig backs off, comes round behind the gopher to face the way
- * the tubes lean (alpha -π/2 puts cameraForward on +z) and aims a couple of
- * metres higher until the sky is quiet again. Level rather than looking up,
- * because below level the camera would sink into the deck under the gopher.
+ * Watching a rocket go up. The bursts happen seven to nine metres over the far
+ * side of Spectacles (rockets.js) and are eight across, well above anything
+ * the shoulder camera frames, so the rig backs off, comes round behind the
+ * gopher to face the way the tubes lean (alpha -π/2 puts cameraForward on +z)
+ * and looks up from low down until the sky is quiet again. The lift is what
+ * keeps a camera that looks up from sinking into the deck.
  * A drag still wins, as it does for every ease.
  */
-const ROCKET_VIEW = { beta: 1.6, lift: 2.4 };
+const ROCKET_VIEW = { beta: 1.82, lift: 3.2 };
 function watchRockets() {
   watchingRockets = true;
   easeCamera(ROCKET_VIEW.beta, CAMERA.maxRadius, 2.5, -Math.PI / 2);
@@ -513,7 +515,7 @@ async function boot() {
     cabinets.filter((c) => c.game).map((c) => [c.game.slug, c.game]),
   ));
   takeaway = createTakeawayPanel({ onShut: closeTakeaway });
-  rockets = createRockets(scene, sfx, PLATFORMS.find((p) => p.id === 'spectacles'));
+  rockets = createRockets(scene, sfx, PLATFORMS.find((p) => p.id === 'spectacles'), maskOf('together'));
   // The furniture of the main island: a landing stands on the same coordinates.
   const furnish = () => {
     for (const list of [scene.meshes, scene.particleSystems]) {
@@ -730,21 +732,31 @@ function cross({ zone, turn, carry }) {
 }
 
 /** The zone's own air, and the white of the cloud between them the deeper in it you are. */
-let mist = -1;
+let mist = -1, evening = 0;
+/** What the sky goes to while there are fireworks in it (rockets.js dusk()), and how much of its light is left. */
+const EVENING = { air: [0.055, 0.075, 0.2], hemi: 0.34, sun: 0.22, glow: 0.75 };
+const steady = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function weather(p, dt = Infinity) {
   // Only for whoever walks the planks: a flyer is going nowhere, and would see nothing but white.
   const goal = state.mode === 'walk' ? gates.mist(p) : 0;
   const now = mist < 0 ? goal : mist + Math.max(-2 * dt, Math.min(2 * dt, goal - mist));
-  if (now === mist) return;
+  const dusk = currentZone() === ZONES[0] ? rockets?.dusk() ?? 0 : 0;
+  if (now === mist && !dusk && !evening) return;
   mist = now;
+  evening = dusk;
+  // A burst lights the whole sky for a moment, but not for whoever asked for a quiet screen.
+  const flash = steady ? 0 : rockets?.glare() ?? 0;
+  const lit = (from, to) => from + (to - from) * dusk;
   const { air, hemi: light } = ZONE_LOOK[currentZone()];
   const toward = (from, to) => from + (to - from) * mist;
-  const [r, g, b] = air.map((v, i) => toward(v, MIST[i]));
+  const [r, g, b] = air.map((v, i) => toward(lit(v, EVENING.air[i]) + (dusk && rockets.flare[i] * flash * 0.09), MIST[i]));
   scene.fogColor.set(r, g, b);
   scene.clearColor.set(r, g, b, 1);
-  hemi.diffuse.set(...light.map((v) => toward(v, 1)));
+  hemi.diffuse.set(...light.map((v, i) => toward(v * lit(1, EVENING.hemi) + (dusk && rockets.flare[i] * flash * 0.5), 1)));
+  hemi.groundColor.set(...SKY_LOOK.groundColour.map((v) => v * lit(1, EVENING.hemi)));
+  sun.intensity = SKY_LOOK.sun * lit(1, EVENING.sun);
   scene.fogDensity = toward(SKY_LOOK.fog, 0.25);
-  glow.intensity = SKY_LOOK.glow * (1 - mist);
+  glow.intensity = lit(SKY_LOOK.glow, EVENING.glow) * (1 - mist);
 }
 
 /** Every game by zone, behind the menu: the way to one you know the name of, and into the archive. */
@@ -1338,7 +1350,7 @@ function updatePrompt(dt) {
     );
   } else if (nearDispenser) {
     setPrompt(t('prompt.take', nearDispenser.spec.title), cue('take', t('cue.take')));
-  } else if (nearRockets) {
+  } else if (nearRockets && !watchingRockets) { // the sky is what to look at while it burns; E still sends up the next
     // An empty pad still says what it is, and that more are coming.
     setPrompt(t('prompt.rockets'), rockets.loaded() ? cue('launch', t('cue.launch')) : t('cue.reloading'));
   } else if (nearSeat) {

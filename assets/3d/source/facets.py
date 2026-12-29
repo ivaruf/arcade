@@ -52,12 +52,34 @@ ROCK = [linear(h) for h in ('#5d5a58', '#6a6662', '#514f50', '#746d65')]
 MOSS = [linear(h) for h in ('#5b7a3c', '#6b8a44', '#4d6a36')]
 CLOTH_DK = {TEAL: linear('#17595f'), CORAL: linear('#7f2b20')}
 
+L = linear
+IRONS = [L(h) for h in ('#41464f', '#4a505a', '#393d45', '#525862')]
+YELLOW, BLACK = L('#f2b02c'), L('#22242a')
+RED, RUBY = L('#a8322c'), L('#7d2322')
+OLD = [L(h) for h in ('#8d8a7e', '#9a968a', '#7f7d73', '#a5a194')]
+WOODS = [L(h) for h in ('#5b3a26', '#66432c', '#4f3221', '#704a31')]
+PLANK = [L(h) for h in ('#a87c52', '#b4875b', '#9a7049', '#bd9164')]
+BOOKS = [L(h) for h in ('#8c2f2b', '#2f5d6b', '#3f6b3e', '#b98a3a', '#5a3a6e', '#c9b892', '#27405e', '#9c5a2c')]
+GRASS = [L(h) for h in ('#6fa348', '#7db052', '#62963f', '#89ba5c')]
+BLOSSOM = [L(h) for h in ('#f4a9c4', '#f8c3d6', '#ee8fb2', '#fbdbe6')]
+ENAMEL = [L(h) for h in ('#235a5e', '#2a666a', '#1f5155')]
+SHEET = [L(h) for h in ('#b9b4a6', '#aea999', '#c3beb1')]
+BARK = [L(h) for h in ('#6b4a3a', '#5e4033', '#775545')]
+WATER = L('#5fb7c4')
+VELVET = [L(h) for h in ('#a3323f', '#8f2a37', '#b43c48')]
+CREAM = [L(h) for h in ('#f1e4c8', '#eadbbb')]
+ROSE, PLUM = L('#d9725f'), L('#6d4a7c')
+
 # ---------------------------------------------------------------------------
 # Faces, gathered by finish
 # ---------------------------------------------------------------------------
 FINISH = {'stone': (0.0, .88), 'metal': (.25, .42), 'cloth': (0.0, .7)}
 GLOW = {'flame': ('#ff9a3c', 2.2), 'ember': ('#ff5a1f', 1.6), 'ice': ('#7fe6ff', 1.5), 'window': ('#ffc36b', 1.1)}
 bag = {k: ([], [], []) for k in (*FINISH, *GLOW)}  # corners, faces, colours
+
+GLOW.update(lantern=('#ffd08a', 1.3), mint=('#4df0d2', 1.5))
+for k in ('lantern', 'mint'):
+    bag[k] = ([], [], [])
 
 
 def face(P, behind, col, kind='stone'):
@@ -238,6 +260,100 @@ def ivy(x, y, z, out, drop):
             leaf(px, y - i * .085, pz, rng.uniform(.1, .16), (out[0] * .8 + sx * rng.uniform(-1, 1), -.35, out[1] * .8 + sz * rng.uniform(-1, 1)))
             if col and i % 4 == 2:
                 flower(px + out[0] * .05, y - i * .085, pz + out[1] * .05, .05, col, (out[0], .4, out[1]))
+
+
+# ---------------------------------------------------------------------------
+# Pieces
+# ---------------------------------------------------------------------------
+SOLID = []  # what gophers bump into, printed at the end of a build
+LANDING = 5.6
+
+
+def solid(x, z, hx, hz, top):
+    SOLID.append((round(x, 2), round(z, 2), round(hx, 2), round(hz, 2), round(top, 2)))
+
+
+def ball(at, x, y, z, r, col, kind='metal', n=8):
+    turned(n, [(y - r, r * .1), (y - r * .7, r * .72), (y, r), (y + r * .7, r * .72), (y + r, r * .1)], col, kind, lambda p: at((p[0] + x, p[1], p[2] + z)))
+
+
+def tube(at, P, r, col, kind='metal', n=7):
+    for a, b in zip(P, P[1:]):
+        rod(at(a), at(b), r, col, kind, n)
+    for p in P[1:-1]:
+        ball(at, *p, r * 1.02, col, kind, n)
+
+
+def disc(at, x, y, z0, z1, r, col, kind='metal', n=16, r1=None):
+    """A round plate standing up, seen along z."""
+    ring = lambda q, z: [(x + math.sin(i / n * TAU) * q, y + math.cos(i / n * TAU) * q, z) for i in range(n)]
+    loft([ring(r, z0), ring(r1 or r, z1)], col, kind, at)
+
+
+def lantern(at, x, y, z, s=1.0):
+    """A paper lantern on its hook."""
+    o = lambda p: at((x + p[0] * s, y + p[1] * s, z + p[2] * s))
+    turned(8, [(-.17, .08), (-.1, .14), (0, .165), (.1, .14), (.17, .08)], (1, 1, 1), 'lantern', o)
+    for h, r in ((-.19, .085), (.19, .085)):
+        turned(8, [(h - .02, r), (h + .02, r)], WOOD_DK, 'cloth', o)
+    for k in range(4):
+        a = k / 4 * TAU
+        for p, q in (((.08, -.17), (.172, 0)), ((.172, 0), (.08, .17))):
+            rod(o((math.sin(a) * p[0], p[1], math.cos(a) * p[0])), o((math.sin(a) * q[0], q[1], math.cos(a) * q[0])), .008 * s, WOOD_DK, 'cloth', 4)
+    rod(o((0, .2, 0)), o((0, .34, 0)), .008, IRON, 'metal', 4)
+    turned(5, [(-.32, .012), (-.21, .03)], RED, 'cloth', o)
+
+
+def strip(at, P, x0, x1, thick, col, kind='cloth'):
+    """A sheet x0..x1 wide following P, points (y, z), with a little body so both sides show."""
+    for (y0, z0), (y1, z1) in zip(P, P[1:]):
+        d = math.hypot(y1 - y0, z1 - z0)
+        y1, z1 = y1 + (y1 - y0) / d * .006, z1 + (z1 - z0) / d * .006  # lapped, so no line shows at the bend
+        n = ((z1 - z0) / d * thick / 2, -(y1 - y0) / d * thick / 2)
+        sec = lambda x: [(x, y0 + n[0], z0 + n[1]), (x, y1 + n[0], z1 + n[1]), (x, y1 - n[0], z1 - n[1]), (x, y0 - n[0], z0 - n[1])]
+        loft([sec(x0), sec(x1)], col, kind, at)
+
+
+def bulbs(at, P, r=.032, z=0.0):
+    for x, y in P:
+        disc(at, x, y, z, z + .02, r * 1.35, BRASS, n=8)
+        turned(6, [(y - r, r * .5), (y, r), (y + r, r * .5)], (1, 1, 1), 'lantern', lambda p, x=x: at((p[0] + x, p[1], p[2] + z + r)))
+
+
+def rings(spec, y=0.0, kind='stone', lift=0.0):
+    """Paving in rings: (inner, outer, pieces, colours, turn)."""
+    for r0, r1, n, cols, turn in spec:
+        for i in range(n):
+            a, b = (i + turn) / n * TAU, (i + 1 + turn) / n * TAU
+            g = .012
+            m = max(1, round((b - a) * r1 / .8))
+            arc = lambda r, u, v: [(math.sin(u + (v - u) * t / m) * r, math.cos(u + (v - u) * t / m) * r) for t in range(m + 1)]
+            ga, gb = g / max(r0, .3), g / r1
+            P = arc(r1 - g, a + gb, b - gb) + (arc(r0 + g, a + ga, b - ga)[::-1] if r0 > .02 else [(0, 0)])
+            col = tone(cols[i % len(cols)] if isinstance(cols, list) and len(cols) < 3 else rng.choice(cols), .08)
+            face([(x, y + lift, z) for x, z in P], (0, y - 5, 0), col, kind)
+
+
+def underneath(soil, rock, name, size=1.0):
+    n = round(28 * size)
+    prof = [(-.02, LANDING), (-.32, LANDING + .08), (-.55, LANDING - .1), (-1.0, 5.0), (-1.7, 4.0), (-2.5, 3.1), (-3.4, 1.9), (-4.3, .9), (-4.9, .1)]
+    prof = [(y, r * size) for y, r in prof]
+    R = []
+    for k, (y, r) in enumerate(prof):
+        j = k > 2
+        R.append([(math.sin(i / n * TAU) * r * (1 + rng.uniform(-.1, .1) * j), y + rng.uniform(-.14, .14) * j, math.cos(i / n * TAU) * r * (1 + rng.uniform(-.1, .1) * j)) for i in range(n)])
+    for k, (A, B) in enumerate(zip(R, R[1:])):
+        for i in range(n):
+            j = (i + 1) % n
+            for tri in ((A[i], A[j], B[j]), (A[i], B[j], B[i])):
+                face(list(tri), (0, prof[k][0] + (.5 if k > 1 else -.3), 0), tone(rng.choice(soil if k < 3 else rock), .1))
+    for _ in range(12):
+        a, r, s = rng.uniform(0, TAU), rng.uniform(1.6, 4.2), rng.uniform(.3, .6)
+        y = -1.2 - (4.6 - r) * .6
+        r *= size
+        turned(5, [(y + .5, s), (y - s * .9, s * .6), (y - s * rng.uniform(2.2, 3.2), .02)], tone(rng.choice(rock), .1), at=At(math.sin(a) * r, 0, math.cos(a) * r, a), caps=(False, False))
+    face([(math.sin(i / n * TAU) * (LANDING * size - .05), -.03, math.cos(i / n * TAU) * (LANDING * size - .05)) for i in range(n)], (0, -1, 0), tone(soil[0], 0))
+    return lambda: cloud(name, 0, -4.7, 0, [(math.cos(i / 8 * TAU) * 3.2 * size, math.sin(i / 8 * TAU) * 3.2 * size, (2.5 + .45 * math.sin(i * 2.4)) * size) for i in range(8)])
 
 
 # ---------------------------------------------------------------------------

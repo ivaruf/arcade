@@ -156,24 +156,24 @@ take-home machine stands 2.4 m to its right. The table needs no icon, its
 backglass being its art; the curtain takes one from the game's own manifest.
 
 **Spectacles** (*Fyrverkeriplassen*) is not a game's island: it is where the
-arcade puts on shows, at `(9.25, 2, 29.5)`, past Swirls' quiet cloud and seen
-from the hub in the gap between it and Zoodoku. A fireworks ground dressed
-like a travelling show: a plank deck with gilded edging and a scalloped pink
-and cream valance over a cloud-hugged keel, a painted launch circle, festoons
-of pink, gold and cyan bulbs, a striped pyro canopy, mortar racks, shell
-crates, a plunger console, twin searchlights, and a chaser-bulb marquee at
-the back facing the hub, with the island's name lettered on it in the
-player's language. On it so far: one rocket pad with three free rockets
-(`js/rockets.js`) — a gold peony, a cyan and pink ring and a green willow,
-each refilling a few seconds after it bursts. It is a feel test for bigger
-shows that may come later; whatever comes is watched, never played, and no
-price ever appears in the sky. `assets/3d/source/spectacles_island.py`
-generates `spectacles-island.glb` and its `.blend` (preview:
-`assets/3d/previews/spectacles-island.png`), which keeps the launch circle
-and the rockets' flight path clear; `js/room.js` carries its blockers in
-`ISLAND_MODELS`, and `js/spectacles.js` letters the name and builds the old
-plain island if the model does not arrive. The rockets' particle systems are
-built on the first launch.
+arcade puts on shows, straight behind the main island at `(0, 2, 25)`, so its
+sign is what you see when you turn round. A round festival ground 12.4 m
+across: a gold sun in a night-blue floor with the launch stand on it, a lit
+sign with a firework in brass standing on top, a striped tent, a battery of
+mortars, two show rockets, and lanterns strung from the way in round to the
+sign. `assets/3d/source/spectacles_island.py` builds it, prints its blockers
+for `ISLAND_MODELS` in `js/room.js`, and makes the five rockets as meshes of
+their own. `js/spectacles.js` letters the sign in the player's language and
+builds a plain island if the model does not arrive.
+
+Five free rockets stand there (`js/rockets.js`): a peony, a ringed planet,
+comets that break apart, a gold willow, and last a gopher. While they burn it
+is evening over the whole sky, and the two fountains on the deck play along;
+each tube refills a few seconds after its burst. `js/fireworks.js` draws them,
+each shell one mesh whose stars the graphics card moves on its own. The sounds are
+files made by `tools/audio/fireworks.mjs`. It is a feel test for bigger shows
+that may come later; whatever comes is watched, never played, and no price
+ever appears in the sky.
 
 Lobbots occupies **The proving ground** at `(-19, .5, 18)`: a slice of the
 game's own hill, floating. Its sides are the in-game strata and rust seam under

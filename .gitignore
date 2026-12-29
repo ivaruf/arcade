@@ -12,3 +12,6 @@ mail/gc-w47c-zz9n-hqy1.json
 .DS_Store
 __pycache__/
 *.blend1
+
+# ElevenLabs takes: kept to level again, the .m4a is what ships.
+tools/audio/media/

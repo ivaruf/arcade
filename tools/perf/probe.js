@@ -121,7 +121,7 @@
     for (const p of platforms) {
       if (p.id === 'welcome' || p.id === 'mine_bridge' || p.bridge) continue;
       if (LEGACY[p.id]) { out.push({ n: p.id, zone: p.zone, pos: LEGACY[p.id][0], tgt: LEGACY[p.id][1] }); continue; }
-      if (p.round) { // a landing, from over the bridge you come in by
+      if (p.round && gates[p.zone]) { // a landing, from over the bridge you come in by
         const { x, z } = gates[p.zone].home;
         out.push({ n: p.id, zone: p.zone, pos: [x * 1.9, 4.2, z * 1.9], tgt: [-x * 0.2, 0.6, -z * 0.2] });
         continue;

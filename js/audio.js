@@ -292,27 +292,55 @@ export function boot() {
 }
 
 /**
- * The rocket pad (rockets.js). A fizz that climbs with a thin whistle on top,
- * and then the burst: a low thump you feel more than hear, a wide hiss, and
- * for the willow a scatter of crackles as it droops. Synthesized like the rest
- * of the room; if the paid shows ever happen they get composed cues (hub §9).
+ * The rockets on Spectacles (rockets.js), which are files: a bang rolling away
+ * over open air is not something an oscillator does. tools/audio/fireworks.mjs
+ * makes them. Fetched on the first launch, so that one may go up quietly on a
+ * slow line; a file that never comes costs only its own sound.
  */
-export function rocketLaunch() {
-  noise({ duration: 1.25, peak: 0.07, from: 500, to: 3200, q: 0.6 });
-  tone({ freq: 900, to: 2100, type: 'sine', attack: 0.05, hold: 0.7, release: 0.5, peak: 0.035 });
+const clips = new Map();
+function clip(name) {
+  if (!clips.has(name)) {
+    clips.set(name, fetch(new URL(`../audio/${name}.m4a`, import.meta.url))
+      .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
+      .then((data) => ctx.decodeAudioData(data))
+      .catch((err) => { console.warn(`[cloudnine] no ${name}:`, err.message); clips.delete(name); return null; }));
+  }
+  return clips.get(name);
+}
+async function play(name, { rate = 1, gain = 1, pan = 0, at = 0 } = {}) {
+  if (!audible()) return;
+  const asked = ctx.currentTime;
+  const buffer = await clip(name);
+  // Too late to belong to what is on the screen.
+  if (!buffer || ctx.currentTime - asked > 0.4 + at) return;
+  const src = ctx.createBufferSource(), level = ctx.createGain(), side = ctx.createStereoPanner();
+  src.buffer = buffer;
+  src.playbackRate.value = rate;
+  level.gain.value = gain;
+  side.pan.value = pan;
+  src.connect(level).connect(side).connect(sfxBus);
+  src.start(Math.max(ctx.currentTime, asked + at));
 }
 
+export function rocketLaunch() {
+  if (audible()) for (const name of ['rocket-boom', 'rocket-crackle']) clip(name);
+  play('rocket-launch', { rate: 0.94 + Math.random() * 0.14 });
+}
+
+export const rocketFountain = () => play('rocket-fountain');
+
+/** Each shell its own size of bang; the crackle comes when its stars do (fireworks.js). */
+const BANGS = {
+  peony: { rate: 1, crackle: 1.25 },
+  saturn: { rate: 1.14 },
+  crossette: { rate: 1.26, crackle: 0.8 },
+  willow: { rate: 0.84, crackle: 0.9 },
+  gopher: { rate: 0.92, crackle: 0.5 },
+};
 export function rocketBurst(kind) {
-  const pan = Math.random() * 0.6 - 0.3;
-  tone({ freq: 95, to: 38, type: 'sine', attack: 0.005, hold: 0.04, release: 0.6, peak: 0.3, pan });
-  noise({ duration: 0.7, peak: 0.12, from: 2400, to: 260, q: 0.5 });
-  if (kind === 'willow') {
-    for (let i = 0; i < 14; i++) {
-      noise({ at: 0.5 + Math.random() * 1.6, duration: 0.03, peak: 0.05 + Math.random() * 0.04, from: 5200, to: 2600, q: 1.5 });
-    }
-  } else if (kind === 'ring') {
-    tone({ freq: 1568, type: 'sine', at: 0.05, hold: 0.05, release: 0.9, peak: 0.03, pan });
-  }
+  const { rate, crackle } = BANGS[kind], pan = Math.random() * 0.5 - 0.25;
+  play('rocket-boom', { rate: rate * (0.97 + Math.random() * 0.06), pan });
+  if (crackle) play('rocket-crackle', { at: crackle, pan });
 }
 
 export const click = () => tone({ freq: 880, type: 'square', hold: 0.008, release: 0.05, peak: 0.07 });

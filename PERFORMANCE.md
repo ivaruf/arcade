@@ -262,3 +262,8 @@ main island and the three portals are in view together there. No real device mea
 
 The two shops moved into main-island.glb and the pets became models with two shared materials (`pets.glb`, 2026-12-29):
 title 507, the portals 480. The probe has no pet walking along; a visitor does, about ten draw calls and their shadows.
+
+The fireworks (`js/fireworks.js`, 2026-12-29) are one draw call a shell, one a rocket's tail and one a fountain, twelve
+at the very most, with one number set per frame for each; nothing of them exists before the first launch. Hidden zones
+are also out of the shadow list now (`js/main.js`): a hidden take-home machine near the gopher used to be drawn into the
+shadows, and into the sky itself, because all of them are instances of one body.

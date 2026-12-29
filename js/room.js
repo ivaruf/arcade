@@ -81,9 +81,9 @@ export const PLATFORMS = [
   { id: 'starswing', zone: 'together', name: 'The star ladder', x: [14, 26], z: [-6, 6], y: 3 },
   // A stone labyrinth with a knights' arena in its keep's corner (battle_maze_island.py).
   { id: 'battle_maze', zone: 'together', name: 'The labyrinth', x: [14.5, 28.5], z: [10, 24], y: 1 },
-  // Where the shows go up (js/spectacles.js): beyond it is open sky to the
-  // edge of the world (SKY z 45), to grow into.
-  { id: 'spectacles', zone: 'together', name: 'Spectacles', x: [4.5, 14], z: [25, 34], y: 2 },
+  // Where the shows go up (js/spectacles.js), straight behind you as you
+  // arrive: beyond it is open sky to the edge of the world (SKY z 45).
+  { id: 'spectacles', zone: 'together', name: 'Spectacles', x: [-6.2, 6.2], z: [18.8, 31.2], y: 2, round: 6.2 },
 
   // ---- action
   { id: 'race', zone: 'action', name: 'The gyro hangar', x: [-23.5, -14.5], z: [-4, 4], y: 1.5 },
@@ -342,7 +342,7 @@ export const SKY_LOOK = {
 
 function inRect(p, x, z) {
   if (x < p.x[0] || x > p.x[1] || z < p.z[0] || z > p.z[1]) return false;
-  if (p.round) return Math.hypot(x, z) <= p.round;
+  if (p.round) return Math.hypot(x - (p.x[0] + p.x[1]) / 2, z - (p.z[0] + p.z[1]) / 2) <= p.round;
   if (!p.bridge) return true;
   const { out, side } = fromGate(p.bridge.gate, x, z);
   return out * p.bridge.way >= BRIDGE.from && out * p.bridge.way <= BRIDGE.to && Math.abs(side) <= BRIDGE.half;
@@ -702,28 +702,27 @@ export const ISLAND_MODELS = [
     ],
   },
   {
-    // The fireworks ground: a plank deck dressed like a travelling show, a
-    // striped pyro canopy, mortar racks, shell crates, a plunger console,
-    // twin searchlights, festoons and a blank marquee whose name spectacles.js
-    // letters. spectacles_island.py. Nothing in cloud-world to replace; without
-    // the file spectacles.js builds its plain island instead.
+    // The fireworks ground: a round festival deck with the launch stand on a
+    // gold sun, a lit sign with a brass firework over it, a tent, a battery of
+    // mortars, two show rockets and lanterns all round. spectacles_island.py,
+    // which prints these boxes. "Rocket 0-4" are rockets.js's to fly. Without
+    // the file spectacles.js builds a plain island instead.
     id: 'spectacles',
     zone: 'together',
-    file: 'spectacles-island.glb?v=1',
+    file: 'spectacles-island.glb?v=2',
     replaces: [],
+    dynamic: /^Rocket \d/,
     blockers: [
-      ...[[4.9, 25.5], [4.9, 29.5], [13.6, 25.5], [13.6, 29.5]].map(([x, z]) =>
-        ({ x, z, hx: .16, hz: .16, top: 4.36, base: 2 })),                  // festoon posts
-      ...[4.9, 13.6].map((x) => ({ x, z: 33.5, hx: .16, hz: .16, top: 5.87, base: 2 })), // flagpoles
-      { x: 9.25, z: 33.04, hx: 2.11, hz: .35, top: 5.70, base: 2 },        // marquee
-      { x: 5.65, z: 27.45, hx: .56, hz: .59, top: 2.88, base: 2 },         // mortar rack
-      { x: 12.85, z: 31.45, hx: .56, hz: .59, top: 2.88, base: 2 },        // mortar rack
-      { x: 13.1, z: 26.735, hx: .40, hz: .75, top: 3.24, base: 2 },        // shell crates
-      { x: 5.55, z: 32.56, hx: .97, hz: 1.22, top: 4.58, base: 2 },        // pyro canopy
-      ...[12.45, 13.35].map((x) => ({ x, z: 33.14, hx: .35, hz: .45, top: 3.51, base: 2 })), // searchlights
-      { x: 13.05, z: 29.35, hx: .52, hz: .37, top: 3.65, base: 2 },        // plunger console
-      { x: 5.55, z: 29.83, hx: .42, hz: .42, top: 2.84, base: 2 },         // cable reel
-      { x: 7.13, z: 32.3, hx: .46, hz: .49, top: 2.80, base: 2 },          // sandbags and bucket
+      { x: 0, z: 25.1, hx: 1.05, hz: 0.7, top: 3.4, base: 2 }, { x: 1.72, z: 23.95, hx: 0.28, hz: 0.25, top: 2.8, base: 2 },
+      { x: -2.1, z: 29.75, hx: 0.3, hz: 0.3, top: 6.1, base: 2 }, { x: 2.1, z: 29.75, hx: 0.3, hz: 0.3, top: 6.1, base: 2 },
+      { x: -3.85, z: 27.55, hx: 1.05, hz: 1.05, top: 5, base: 2 }, { x: 3.9, z: 27.45, hx: 1.1, hz: 1.1, top: 3.6, base: 2 },
+      { x: -4.55, z: 24.45, hx: 0.6, hz: 0.6, top: 4.95, base: 2 }, { x: 4.55, z: 24.45, hx: 0.6, hz: 0.6, top: 4.95, base: 2 },
+      { x: -2.45, z: 27, hx: 0.3, hz: 0.3, top: 2.7, base: 2 }, { x: 2.45, z: 27, hx: 0.3, hz: 0.3, top: 2.7, base: 2 },
+      { x: 3.42, z: 20.29, hx: 0.15, hz: 0.15, top: 4.7, base: 2 }, { x: 5.19, z: 22.36, hx: 0.15, hz: 0.15, top: 4.7, base: 2 },
+      { x: 5.82, z: 25, hx: 0.15, hz: 0.15, top: 4.7, base: 2 }, { x: 5.19, z: 27.64, hx: 0.15, hz: 0.15, top: 4.7, base: 2 },
+      { x: -3.42, z: 20.29, hx: 0.15, hz: 0.15, top: 4.7, base: 2 }, { x: -5.19, z: 22.36, hx: 0.15, hz: 0.15, top: 4.7, base: 2 },
+      { x: -5.82, z: 25, hx: 0.15, hz: 0.15, top: 4.7, base: 2 }, { x: -5.19, z: 27.64, hx: 0.15, hz: 0.15, top: 4.7, base: 2 },
+      { x: 0, z: 29.75, hx: 2.6, hz: 0.2, top: 6.2, base: 4.1 },
     ],
   },
   {

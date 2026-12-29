@@ -1,703 +1,368 @@
-"""Spectacles: a floating festival ground for watching fireworks.
+"""Spectacles (Fyrverkeriplassen): the island the arcade puts fireworks on.
 
-Run: /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup
-     -P assets/3d/source/spectacles_island.py
+Run with Blender --background --python assets/3d/source/spectacles_island.py [-- preview]
+Writes spectacles-island.glb and prints the blockers for ISLAND_MODELS in js/room.js.
 
 WHAT IT IS MEANT TO LOOK LIKE
-  A warm timber boardwalk dressed like a travelling theatre: gilded edging,
-  scalloped pink-and-cream valances, sagging jewel-coloured festoons and a
-  blank chaser-bulb marquee. A striped pyro canopy, hollow mortar racks,
-  star-stencilled shell crates, cable reel, plunger console, safety gear and
-  twin searchlights tell the story around a painted celestial launch field.
-  Violet rock strata taper beneath the deck into a cloud-hugged keel.
+  A round festival ground straight behind the main island and in the same hand: teal enamel, brass, velvet and cream. A
+  gold sun in a night-blue floor, the launch stand on it, and behind that a lit sign with a firework in brass standing
+  on top of it, which is what you see from the main island. A striped tent, a battery of mortars, two show rockets, and
+  lanterns strung all the way round from the way in to the sign.
 
-Game coordinates are x, y up, z; point() matches lobbots_island.py exactly.
-The full x 4.5..14, z 25..34 walking rectangle is level at y=2.0. Deck
-paint is at most .01 above it; edging and valance hang below. All geometry
-stays within .3 of the rectangle. The entrance x 8..10.5, z 25..26.5 and
-launch zone x 6.5..12, z 26..31.2 remain clear. No rocket pad is modelled:
-rockets.js supplies it at (9.25,2,28.6). In the rocket band x 7.5..11,
-above-deck props obey y <= 2.3+(z-29.1)/.95. The marquee is below 5.8;
-its matte #141127 face is precisely x 7.55..10.95, y 3.8..4.9, z 32.90,
-facing -z, unobstructed for the runtime's localised name at z 32.85.
-No text, logos, prices, tickets or currency. No textures or exported lights,
-cameras or animation. Names start 'Spectacles '. Seeded and reproducible.
-Four vertex-coloured shading classes plus three glow colours; hard limits
-45,000 triangles and 1,200,000 GLB bytes. Render-only camera/lights are
-removed after the 1000x680 Eevee preview. Solid-prop blockers are at EOF.
+COORDINATES. Everything is built round (0, 0, 0), with the main island toward -z, and moved to C at the end. C and R are
+in step with PLATFORMS in js/room.js; TUBES and FOUNTAINS with js/rockets.js, which sends the rockets up out of the one
+and sparks out of the other; the sign's empty face with js/spectacles.js, which letters it. "Rocket 0" to "Rocket 4" are
+meshes of their own, standing on (0, 0, 0) of the world, and rockets.js puts them in the tubes.
 """
 import math
-import random
+import sys
 from pathlib import Path
 
-import bmesh
-import bpy
-from mathutils import Vector
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from facets import *  # noqa: E402,F403
 
-OUT = Path(__file__).resolve().parent.parent
-rng = random.Random(20261202)  # deterministic festival dressing
-
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.object.delete(use_global=False)
-for block in (bpy.data.meshes, bpy.data.materials, bpy.data.metaballs):
-    for item in list(block):
-        block.remove(item)
-
-
-def point(x, y, z):
-    """Game (x, y up, z) to Blender. The same mapping as every island here."""
-    return Vector((-x, -z, y))
+C, R = (0, 2, 25), 6.2
+TUBES = (-.76, -.38, 0, .38, .76)
+FOUNTAINS = ((-2.45, 2.0), (2.45, 2.0))
+SIGN = 4.75
+L = linear
+NIGHT = [L(h) for h in ('#1f2657', '#262e66', '#1a204a')]
+PINK, SKY, LIME = L('#e0608f'), L('#3aa7b8'), L('#6fae4d')
+ROCKETS = ((L('#d0453a'), GOLD), (SKY, PINK), (LIME, GOLD), (L('#8a56b8'), SKY), (GOLD, L('#d0453a')))
+TIPS = ('lantern', 'rose', 'mint')
+GLOW.update(rose=('#ff5f9e', 1.5))
+bag['rose'] = ([], [], [])
+rng.seed(29)
 
 
-def linear(hex_):
-    """sRGB hex to the linear floats Blender's base colour wants."""
-    hex_ = hex_.lstrip('#')
-    out = []
-    for i in range(0, 6, 2):
-        c = int(hex_[i:i + 2], 16) / 255
-        out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
-    return tuple(out)
+def move(at, x, y, z):
+    return lambda p: at((p[0] + x, p[1] + y, p[2] + z))
 
 
-def shade(hex_, k):
-    """mech-draw.js shade(): toward white for k > 0, toward black for k < 0."""
-    hex_ = hex_.lstrip('#')
-    rgb = [int(hex_[i:i + 2], 16) for i in range(0, 6, 2)]
-    if k >= 0:
-        rgb = [round(c + (255 - c) * k) for c in rgb]
-    else:
-        rgb = [round(c * (1 + k)) for c in rgb]
-    return '#' + ''.join(f'{c:02x}' for c in rgb)
+def bulb(at, x, y, z, r, kind):
+    turned(6, [(-r, r * .45), (0, r), (r, r * .45)], (1, 1, 1), kind, move(at, x, y, z))
 
 
-MATS = {}
-
-
-def mat(hex_, metal=0.0, rough=0.55, emit=0.0, name=None):
-    key = (hex_, metal, rough, emit)
-    if key in MATS:
-        return MATS[key]
-    m = bpy.data.materials.new(name or f'Spectacles {hex_}')
-    rgb = linear(hex_)
-    m.diffuse_color = (*rgb, 1)
-    m.use_nodes = True
-    p = m.node_tree.nodes.get('Principled BSDF')
-    p.inputs['Base Color'].default_value = (*rgb, 1)
-    p.inputs['Metallic'].default_value = metal
-    p.inputs['Roughness'].default_value = rough
-    if emit:
-        p.inputs['Emission Color'].default_value = (*rgb, 1)
-        p.inputs['Emission Strength'].default_value = emit
-    MATS[key] = m
-    return m
-
-
-def mesh_obj(name, verts, faces, material, smooth=False):
-    name = "Spectacles " + name
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([point(*v) for v in verts], [], faces)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me)
-    bm.free()
-    for poly in me.polygons:
-        poly.use_smooth = smooth
-    obj = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(obj)
-    me.materials.append(material)
-    return obj
-
-
-def slab(name, outline, w0, w1, frame, material):
-    """
-    A polygon in a local (x, y) plane extruded from depth w0 to w1. `frame`
-    turns local (x, y, w) into game space; that is how a 2D sprite plate
-    becomes a 3D slab.
-    """
-    n = len(outline)
-    verts = [frame(x, y, w0) for x, y in outline] + [frame(x, y, w1) for x, y in outline]
-    faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
-    faces += [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
-    return mesh_obj(name, verts, faces, material)
-
-
-def box(name, centre, size, material, yaw=0.0, bevel=0.0):
-    """Axis box in game space, optionally turned about y."""
-    cx, cy, cz = centre
-    hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
-    c, s = math.cos(yaw), math.sin(yaw)
-    verts = []
-    for dy in (-hy, hy):
-        for dx, dz in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)):
-            verts.append((cx + dx * c + dz * s, cy + dy, cz - dx * s + dz * c))
-    faces = [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
-    obj = mesh_obj(name, verts, faces, material)
-    if bevel:
-        mod = obj.modifiers.new('Machined edges', 'BEVEL')
-        mod.width = bevel
-        mod.segments = 1
-        obj.modifiers.new('Corner normals', 'WEIGHTED_NORMAL')
-    return obj
-
-
-def tube(name, a, b, r0, material, r1=None, sides=12, smooth=True):
-    """A (possibly tapered) cylinder between two game-space points."""
-    r1 = r0 if r1 is None else r1
-    A, B = Vector(a), Vector(b)
-    axis = (B - A)
-    if axis.length < 1e-6:
-        axis = Vector((0, 1, 0))
-    axis.normalize()
-    ref = Vector((0, 1, 0)) if abs(axis.y) < 0.9 else Vector((1, 0, 0))
-    u = axis.cross(ref).normalized()
-    v = axis.cross(u).normalized()
-    verts = []
-    for P, r in ((A, r0), (B, r1)):
-        for i in range(sides):
-            t = i / sides * math.tau
-            q = P + (u * math.cos(t) + v * math.sin(t)) * r
-            verts.append(tuple(q))
-    faces = [list(range(sides))[::-1], list(range(sides, 2 * sides))]
-    faces += [[i, (i + 1) % sides, sides + (i + 1) % sides, sides + i] for i in range(sides)]
-    return mesh_obj(name, verts, faces, material, smooth)
-
-
-def ball(name, centre, radius, material, squash=(1, 1, 1), subdiv=1, jitter=0.0):
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=radius)
-    for v in bm.verts:
-        k = 1 + (rng.uniform(-jitter, jitter) if jitter else 0)
-        v.co = Vector((v.co.x * squash[0] * k, v.co.y * squash[1] * k, v.co.z * squash[2] * k))
-    verts = [(centre[0] + v.co.x, centre[1] + v.co.y, centre[2] + v.co.z) for v in bm.verts]
-    faces = [[v.index for v in f.verts] for f in bm.faces]
-    bm.free()
-    return mesh_obj(name, verts, faces, material, smooth=not jitter)
-
-
-def disc(name, centre, radius, y, material, sides=20, inner=0.0):
-    """A flat disc or ring lying on the deck at height y."""
-    cx, cz = centre
-    if inner:
-        verts = []
-        for i in range(sides):
-            t = i / sides * math.tau
-            verts.append((cx + math.cos(t) * radius, y, cz + math.sin(t) * radius))
-            verts.append((cx + math.cos(t) * inner, y, cz + math.sin(t) * inner))
-        faces = [[2 * i, 2 * ((i + 1) % sides), 2 * ((i + 1) % sides) + 1, 2 * i + 1] for i in range(sides)]
-    else:
-        verts = [(cx + math.cos(i / sides * math.tau) * radius, y, cz + math.sin(i / sides * math.tau) * radius)
-                 for i in range(sides)]
-        faces = [list(range(sides))]
-    return mesh_obj(name, verts, faces, material)
-
-
-
-TINT = 'Tint'
-SHADING_CLASSES = {      # name: (metallic, roughness), in the runtime's terms
-    'matte': (0.0, 0.85),
-    'satin': (0.1, 0.45),
-    'metal': (0.25, 0.45),
-    'gloss': (0.0, 0.15),
-}
-
-
-def runtime_finish(metal, rough):
-    """js/main.js: no environment map, so metals are dialled back."""
-    return (0.25, max(rough, 0.42)) if metal > 0.25 else (metal, rough)
-
-
-def shading_class(metal, rough):
-    metal, rough = runtime_finish(metal, rough)
-    if rough >= 0.65:
-        return 'matte'
-    if rough < 0.3:
-        return 'gloss'
-    return 'metal' if metal >= 0.2 else 'satin'
-
-
-def consolidate(objs, label, rename=lambda n: n):
-    """Join `objs` into one mesh per shading class plus one per glow.
-
-    `label` prefixes the class materials ('<label> matte'); emissive pieces
-    keep their own. Each object is named rename(its material's name).
-    Returns the new objects."""
-    class_mats = {}
-
-    def class_material(cls):
-        if cls not in class_mats:
-            metal, rough = SHADING_CLASSES[cls]
-            m = bpy.data.materials.new(f'{label} {cls}')
-            m.use_nodes = True
-            p = m.node_tree.nodes.get('Principled BSDF')
-            p.inputs['Base Color'].default_value = (1, 1, 1, 1)
-            p.inputs['Metallic'].default_value = metal
-            p.inputs['Roughness'].default_value = rough
-            vc = m.node_tree.nodes.new('ShaderNodeVertexColor')
-            vc.layer_name = TINT
-            m.node_tree.links.new(vc.outputs['Color'], p.inputs['Base Color'])
-            class_mats[cls] = m
-        return class_mats[cls]
-
-    def target(src):
-        """(material, linear colour) a face painted with `src` becomes."""
-        p = src.node_tree.nodes.get('Principled BSDF')
-        rgb = tuple(p.inputs['Base Color'].default_value[:3])
-        if p.inputs['Emission Strength'].default_value > 0:
-            return src, rgb
-        metal, rough = p.inputs['Metallic'].default_value, p.inputs['Roughness'].default_value
-        cls = shading_class(metal, rough)
-        k = (1 - runtime_finish(metal, rough)[0]) / (1 - SHADING_CLASSES[cls][0])
-        return class_material(cls), tuple(min(1.0, c * k) for c in rgb)
-
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.convert(target='MESH')  # apply bevels, solidify, text
-    for o in objs:
-        me = o.data
-        while me.uv_layers:  # no textures anywhere, so UVs are dead weight
-            me.uv_layers.remove(me.uv_layers[0])
-        tint = me.color_attributes.new(TINT, 'FLOAT_COLOR', 'CORNER')
-        news, index, cols = [], [], []
-        for poly in me.polygons:
-            m, rgb = target(me.materials[poly.material_index])
-            if m not in news:
-                news.append(m)
-            index.append(news.index(m))
-            for li in poly.loop_indices:
-                tint.data[li].color = (*rgb, 1.0)
-        me.materials.clear()
-        for m in news:
-            me.materials.append(m)
-        me.polygons.foreach_set('material_index', index)
-        me.update()
-    # One object, then one per material: join merges slots that share a
-    # material, separate splits them back out.
-    if len(objs) > 1:
-        bpy.ops.object.join()
-    whole = bpy.context.view_layer.objects.active
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.mesh.separate(type='MATERIAL')
-    bpy.ops.object.mode_set(mode='OBJECT')
-    parts = [o for o in bpy.context.selected_objects] or [whole]
-    for o in parts:
-        bpy.ops.object.select_all(action='DESELECT')
-        o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.material_slot_remove_unused()
-        m = o.data.materials[0]
-        o.name = rename(m.name)
-        o.data.name = o.name
-        if m not in class_mats.values():
-            # A glow keeps its material, which never reads the tint.
-            o.data.color_attributes.remove(o.data.color_attributes[TINT])
-    return parts
-
-
-# Named finishes, all collapsed by the reference consolidate() above.
-NAVY = mat('#252044', rough=.85)
-INK = mat('#141127', rough=.85)
-PINK = mat('#ff5fb4', rough=.75)
-CREAM = mat('#fff0ce', rough=.85)
-GOLD = mat('#ffd23f', metal=.25, rough=.45)
-BRASS = mat('#b48a40', metal=.25, rough=.45)
-CYAN = mat('#38e1f0', rough=.45)
-STEEL = mat('#657288', metal=.25, rough=.45)
-DARK = mat('#252b3a', metal=.25, rough=.5)
-RED = mat('#db4d55', rough=.45)
-ROPE = mat('#ba9570', rough=.9)
-WATER = mat('#54bfcf', rough=.15)
-CLOUD = mat('#dce7f5', rough=.9)
-WOODS = [mat(c, rough=.85) for c in ('#a76d45','#b87d4f','#c28b59','#d09864','#b78052')]
-ROCKS = [mat(c, rough=.95) for c in ('#393453','#514363','#79607d','#302b49','#a17f9c')]
-GLOWS = [mat(c, rough=.25, emit=2, name='Spectacles glow '+n)
-         for c,n in (('#ff5fb4','pink'),('#ffd23f','gold'),('#38e1f0','cyan'))]
-
-
-def path(name, pts, radius, material, sides=6):
-    """Continuous swept cable: shared rings avoid hidden segment end caps."""
-    verts=[]
-    for i,p in enumerate(pts):
-        axis=(Vector(pts[min(i+1,len(pts)-1)])-Vector(pts[max(0,i-1)])).normalized()
-        ref=Vector((0,1,0)) if abs(axis.y)<.9 else Vector((1,0,0))
-        u=axis.cross(ref).normalized(); v=axis.cross(u).normalized()
-        for k in range(sides):
-            a=k*math.tau/sides
-            verts.append(tuple(Vector(p)+(u*math.cos(a)+v*math.sin(a))*radius))
-    faces=[list(range(sides))[::-1]]
-    for i in range(len(pts)-1):
-        for k in range(sides):
-            a=i*sides+k; b=i*sides+(k+1)%sides
-            faces.append([a,b,b+sides,a+sides])
-    faces.append(list(range((len(pts)-1)*sides,len(pts)*sides)))
-    return mesh_obj(name,verts,faces,material,smooth=True)
-
-
-def star(name, x, y, z, radius, material, vertical=False):
-    verts = [(x,y,z)]
+def star(at, x, y, z, r, col, kind='metal', deep=.03):
+    """Five points, standing up and seen along z."""
+    P = [(x + math.sin(i / 10 * TAU) * r * (1 if i % 2 == 0 else .42), y + math.cos(i / 10 * TAU) * r * (1 if i % 2 == 0 else .42)) for i in range(10)]
     for i in range(10):
-        a=math.pi/2+i*math.pi/5
-        r=radius if i%2==0 else radius*.43
-        verts.append((x+r*math.cos(a), y+r*math.sin(a) if vertical else y,
-                      z if vertical else z+r*math.sin(a)))
-    return mesh_obj(name,verts,[[0,i+1,(i+1)%10+1] for i in range(10)],material)
+        a, b = P[i], P[(i + 1) % 10]
+        face([at(p) for p in ((x, y, z + deep), (*a, z), (*b, z))], at((x, y, z - 1)), tone(col, .1), kind)
 
 
-# Continuous deck substrate: no cracks or bevels below the walker's feet.
-box('deck timber core',(9.25,1.84,29.5),(9.5,.32,9),WOODS[0])
-# Flush individual planks; dark narrow seams are paint at the same height.
-for row in range(30):
-    z=25+(row+.5)*.3
-    cuts=[4.5,7.65,10.8,14] if row%2==0 else [4.5,6.1,9.25,12.4,14]
-    for a,b in zip(cuts,cuts[1:]):
-        box('boardwalk plank',((a+b)/2,1.97,z),(b-a,.06,.3),rng.choice(WOODS))
-        # Inlaid seams and pairs of small flat brass nail heads.
-        box('plank seam',((a+b)/2,2,z-.148),(b-a,.0002,.004),WOODS[0])
-        box('end grain seam',(a+.003,2,z),(.006,.0002,.295),WOODS[0])
-        for nx in (a+.07,b-.07):
-            for nz in (z-.09,z+.09):
-                disc('flush nail',(nx,nz),.012,2.0005,BRASS,sides=6)
-# Outer gilt mouldings never rise above y=2 or intrude into walking rectangle.
-for y,h,w,m in ((1.89,.16,.12,GOLD),(1.68,.13,.14,NAVY),(1.56,.06,.16,BRASS)):
-    for x in (4.5-w/2,14+w/2):
-        box('edge moulding',(x,y,29.5),(w,h,9+.2),m,bevel=.025)
-    for z in (25-w/2,34+w/2):
-        box('edge moulding',(9.25,y,z),(9.5,h,w),m,bevel=.025)
-# Cloth scallops: semicircular bottoms, alternating canvas panels.
-for edge,length in enumerate((9.5,9,9.5,9)):
-    count=19 if edge%2==0 else 18
-    for i in range(count):
-        t=(i+.5)*length/count
-        def edgeframe(u,v,w):
-            if edge==0:return (4.5+t+u,v,24.94+w)
-            if edge==1:return (14.06-w,v,25+t+u)
-            if edge==2:return (14-t-u,v,34.06-w)
-            return (4.44+w,v,34-t-u)
-        outline=[(-.245,1.65),(.245,1.65)]
-        outline += [(.245*math.cos(j*math.pi/8),1.37-.23*math.sin(j*math.pi/8)) for j in range(9)]
-        mesh_obj('scalloped canvas',[edgeframe(u,v,-.015) for u,v in outline],
-                 [list(range(len(outline)))],PINK if i%2==0 else CREAM)
-        ball('valance brass button',edgeframe(0,1.54,-.025),.035,GOLD)
+def lean(x, z, d, y0=0.0):
+    """Along a direction from a foot: local y runs up the tube."""
+    d = Vector(d).normalized()
+    u = Vector((1, 0, 0)) - d * d.x
+    u.normalize()
+    w = u.cross(d)
+    return lambda p: tuple(Vector((x, y0, z)) + u * p[0] + d * p[1] - w * p[2])
 
-# A deliberately faceted, stratified keel, with repeatable asymmetric rings.
-N=16
-rings=[]
-for y,rx,rz in ((1.54,4.65,4.4),(.85,4.1,3.9),(.55,3.95,3.7),(-.5,2.85,2.65),(-1.3,1.9,1.7),(-2.1,.6,.55),(-2.5,.05,.05)):
-    rings.append([(9.25+math.cos(i*math.tau/N)*rx*rng.uniform(.93,1.0),
-                   y,29.5+math.sin(i*math.tau/N)*rz*rng.uniform(.93,1.0)) for i in range(N)])
-for j in range(len(rings)-1):
-    for i in range(N):
-        k=(i+1)%N
-        mesh_obj('keel stratum', [rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],
-                 [[0,1,2],[0,2,3]],ROCKS[2 if j==1 else (j+i%2)%len(ROCKS)])
-for x,y,z,r in ((5.1,-.5,26,.38),(13.5,-.4,32.7,.4),(7,-1.7,32.6,.3),(11.5,-2,28,.27)):
-    ball('floating rock',(x,y,z),r,ROCKS[0],squash=(1,.8,1),jitter=.15)
-for i in range(12):
-    a=i*math.tau/12
-    ball('waist cloud',(9.25+3.1*math.cos(a),-.5+rng.uniform(-.15,.15),29.5+2.8*math.sin(a)),
-         .9,CLOUD,squash=(1.15,.48,1),subdiv=2)
 
-# Flat launch paint, 2.002..2.009 only. No model of the live rocket pad.
-disc('navy launch field',(9.25,28.6),2.6,2.002,NAVY,sides=64)
-for radius,width,y in ((2.57,.045,2.004),(2.39,.018,2.004),(1.13,.035,2.006),(.88,.022,2.006)):
-    disc('gilded launch ring',(9.25,28.6),radius,y,GOLD,sides=64,inner=radius-width)
-for i in range(16):
-    a=i*math.tau/16
-    verts=[]
-    for r,da in ((1.2,-.055),(2.27,0),(1.2,.055),(1.43,0)):
-        verts.append((9.25+r*math.cos(a+da),2.008,28.6+r*math.sin(a+da)))
-    mesh_obj('starburst ray',verts,[[0,1,2],[0,2,3]],GOLD)
-    star('field star',9.25+2.47*math.cos(a),2.009,28.6+2.47*math.sin(a),.065,CREAM)
+def mortar(at, r, h, col, band=BRASS):
+    """A tube you can see down into."""
+    turned(12, [(0, r), (h, r)], col, 'metal', at, (True, False))
+    turned(12, [(h, r), (h + .03, r * 1.14), (h + .06, r * 1.1), (h + .05, r * .8), (h - .12, r * .78)], band, 'metal', at, (False, False))
+    turned(12, [(h - .13, r * .79), (h - .12, r * .79)], BLACK, 'cloth', at)
+    for y in (.14, .62):
+        turned(12, [(h * y, r * 1.1), (h * y + .06, r * 1.1)], band, 'metal', at)
 
-# Six perimeter standards. No string crosses the entrance or launch field.
-POSTS=[(4.9,25.5),(4.9,29.5),(4.9,33.5),(13.6,25.5),(13.6,29.5),(13.6,33.5)]
-for i,(x,z) in enumerate(POSTS):
-    box('lamp pedestal',(x,2.12,z),(.32,.24,.32),NAVY,bevel=.035)
-    tube('lamp standard',(x,2.2,z),(x,4.05,z),.055,BRASS,sides=8)
-    for y in (2.3,3.75,4.0):
-        tube('lamp collar',(x,y-.035,z),(x,y+.035,z),.09,GOLD,sides=8)
-    ball('lamp jewel',(x,4.15,z),.14,GLOWS[i%3])
-    tube('lamp crown',(x,4.25,z),(x,4.36,z),.14,NAVY,r1=0,sides=8)
-    if i in (2,5):
-        tube('flagpole',(x,4.1,z),(x,5.75,z),.035,GOLD,sides=8)
-        ball('flag finial',(x,5.8,z),.065,GOLD)
-        # Inward-pointing, folded pennant entirely outside the rocket band.
-        s=1 if x<9 else -1
-        mesh_obj('corner pennant',[(x,5.6,z),(x+s*.7,5.4,z+.07),(x+s*.47,5.17,z),(x,5.17,z)],
-                 [[0,1,2],[0,2,3]],PINK if i==2 else CYAN)
 
-def festoon(a,b,sag):
-    def p(t):
-        # A true symmetric catenary, normalised to endpoints at 4.08.
-        dip=(math.cosh(1)-math.cosh(2*t-1))/(math.cosh(1)-1)
-        return (a[0]+(b[0]-a[0])*t,4.08-sag*dip,a[1]+(b[1]-a[1])*t)
-    path('festoon cable',[p(j/24) for j in range(25)],.013,DARK,sides=5)
-    for j in range(1,12):
-        x,y,z=p(j/12)
-        tube('bulb socket',(x,y,z),(x,y-.08,z),.028,BRASS,sides=6)
-        ball('festoon bulb',(x,y-.14,z),.075,GLOWS[j%3],squash=(.85,1.1,.85))
-for a,b in ((0,1),(1,2),(3,4),(4,5),(2,5)):
-    festoon(POSTS[a],POSTS[b],.48 if b-a==1 else .3)
-# Hub-facing bunting hangs below the deck, with a gap at the entrance.
-for x0,x1 in ((4.65,7.85),(10.65,13.85)):
-    pts=[(x0+(x1-x0)*i/16,1.61-.2*math.sin(math.pi*i/16),24.81) for i in range(17)]
-    path('bunting cord',pts,.012,ROPE)
-    for i in range(8):
-        x=x0+(x1-x0)*(i+.5)/8
-        y=1.61-.2*math.sin(math.pi*(i+.5)/8)
-        mesh_obj('bunting pennant',[(x-.16,y,24.81),(x+.16,y,24.81),(x+.03,y-.33,24.79)],[[0,1,2]],(PINK,GOLD,CYAN)[i%3])
+# ---------------------------------------------------------------------------
+# The rockets themselves, a mesh each and one finish so they are a draw call each
+# ---------------------------------------------------------------------------
+for i, (col, nose) in enumerate(ROCKETS):
+    o = lambda p: p
+    for k in range(6):
+        turned(10, [(-.34 + k * .085, .092), (-.255 + k * .085, .092)], col if k % 2 else CREAM[0], 'cloth', o, (k == 0, False))
+    turned(10, [(.165, .108), (.2, .108)], GOLD, 'cloth', o)
+    turned(10, [(.2, .1), (.3, .075), (.4, .012)], nose, 'cloth', o)
+    ball(o, 0, .41, 0, .03, GOLD, 'cloth', 6)
+    for one in assemble(f'Rocket {i}').values():
+        one.hide_render = True  # so the next one's corners are not dark from it
+    for v, f, c in bag.values():
+        v.clear(), f.clear(), c.clear()
 
-# Marquee: precise blank front plane, all decoration outside its rectangle.
-box('marquee back',(9.25,4.35,33.02),(3.4,1.1,.24),INK)
-for x in (7.36,11.14):
-    box('marquee leg',(x,3.4,33.1),(.18,2.8,.22),NAVY,bevel=.025)
-    box('marquee foot',(x,2.09,33.1),(.44,.18,.58),BRASS,bevel=.025)
-    for y in (2.35,3.45):
-        box('leg gilding',(x,y,32.98),(.2,.07,.04),GOLD)
-for x in (7.38,11.12):
-    box('marquee side frame',(x,4.35,32.99),(.3,1.7,.26),GOLD,bevel=.035)
-for y in (3.64,5.06):
-    box('marquee frame rail',(9.25,y,32.99),(4.04,.28,.26),GOLD,bevel=.035)
-    box('marquee inset rail',(9.25,y,32.845),(3.91,.12,.035),NAVY,bevel=.012)
-    for i in range(15):
-        ball('chaser bulb',(7.4+i*3.7/14,y,32.8),.054,GLOWS[1])
-for x in (7.38,11.12):
-    for i in range(5):
-        ball('chaser bulb',(x,3.87+i*.24,32.8),.054,GLOWS[1])
-    tube('marquee finial',(x,5.2,33),(x,5.47,33),.10,BRASS,r1=.03,sides=8)
-    ball('marquee finial jewel',(x,5.48,33),.10,PINK)
-star('marquee crest',9.25,5.43,32.97,.27,GOLD,vertical=True)
+# ---------------------------------------------------------------------------
+# The ground
+# ---------------------------------------------------------------------------
+here = lambda p: p
+rings([(0, 1.3, 16, NIGHT, 0), (1.3, 2.7, 24, NIGHT, .5)], kind='metal')
+rings([(2.86, 3.7, 56, PLANK, 0), (3.7, 4.55, 72, PLANK, .5), (4.55, 5.4, 88, PLANK, 0)], kind='cloth')
+rings([(2.7, 2.86, 32, [BRASS_HI, BRASS], 0), (5.4, 5.56, 48, [BRASS_HI, BRASS], 0)], kind='metal')
+rings([(5.56, R, 38, ENAMEL, 0)], kind='metal')
+for i in range(20):
+    a = i / 20 * TAU
+    o = At(0, 0, 0, a)
+    far, w = (2.55, .15) if i % 2 == 0 else (2.02, .1)
+    for s in (-1, 1):  # a ridge down the middle, one side lit
+        face([o(p) for p in ((0, .005, 1.32), (s * w, .005, 1.62), (0, .005, far))], (0, -5, 0), GOLD if s > 0 else tuple(c * .72 for c in GOLD), 'metal')
+    if i % 2:
+        q = At(math.sin(a) * 2.38, .005, math.cos(a) * 2.38, a)
+        star(lambda p: q((p[0], p[2], p[1])), 0, 0, 0, .11, CREAM[0], 'cloth', 0)
+for i in range(18):  # brass stars let into the planks
+    a = (i + .5) / 18 * TAU
+    q = At(math.sin(a) * 4.97, .005, math.cos(a) * 4.97, a)
+    star(lambda p: q((p[0], p[2], p[1])), 0, 0, 0, .15, GOLD, 'cloth', 0)
+# bunting under the edge, all the way round
+turned(56, [(-.1, R + .02), (-.08, R + .1), (.0, R + .1), (.03, R + .05), (.03, R - .06)], BRASS, 'metal', caps=(False, False))
+for i in range(54):
+    a, w = i / 54 * TAU, (R + .08) * TAU / 54
+    o = At(math.sin(a) * (R + .1), -.09, math.cos(a) * (R + .1), a)
+    P = [(-w / 2, 0)] + [(-math.cos(k / 6 * math.pi) * w / 2, -.16 - math.sin(k / 6 * math.pi) * .3) for k in range(7)] + [(w / 2, 0)]
+    loft([[(x, y, -.015) for x, y in P], [(x, y, .02 - y * .12) for x, y in P]], tone((VELVET[0], CREAM[0], ENAMEL[1], CREAM[1])[i % 4], .05), 'cloth', o)
+    bulb(o, w / 2, -.08, .04, .045, TIPS[i % 3])
 
-# Prop helper: slatted storage boxes, battens, corner rivets, stencil star.
-def crate(x,y,z,w=.75,h=.62,d=.65):
-    box('crate dark interior',(x,y+h/2,z),(w-.06,h-.04,d-.06),WOODS[0])
+# ---------------------------------------------------------------------------
+# The launch stand
+# ---------------------------------------------------------------------------
+turned(32, [(0, 1.24), (.1, 1.24), (.13, 1.2)], ENAMEL[0], 'metal')
+turned(32, [(.12, 1.08), (.24, 1.08), (.27, 1.03)], VELVET[1], 'cloth')
+turned(32, [(.225, 1.1), (.262, 1.1), (.275, 1.05), (.275, .98)], BRASS_HI, 'metal', caps=(False, False))
+for i in range(20):
+    a = (i + .5) / 20 * TAU
+    bulb(here, math.sin(a) * 1.14, .165, math.cos(a) * 1.14, .038, TIPS[i % 3])
+star(lambda p: (p[0], .278 + p[2], p[1] - .5), 0, 0, 0, .3, GOLD, 'metal', .012)
+for x, (col, _) in zip(TUBES, ROCKETS):
+    mortar(lean(x, -.05, (x * .62, 1, .8), .24), .125, .98, tuple(c * .75 for c in col), BRASS_HI)
+for y, z in ((.5, .16), (.86, .45)):  # the rails that hold them
+    k = 1 + .62 * y
+    tube(here, [(-.95 * k, y - .04, z), (-.4 * k, y, z), (.4 * k, y, z), (.95 * k, y - .04, z)], .032, BRASS)
+for s in (-1, 1):
+    rod((s * .92, .24, .2), (s * 1.22, .47, .17), .04, BRASS)
+    rod((s * .88, .24, .62), (s * 1.42, .84, .46), .035, BRASS)
+    ball(here, s * 1.26, .46, .16, .055, BRASS_HI)
+    ball(here, s * 1.46, .82, .45, .055, BRASS_HI)
+solid(0, .1, 1.05, .7, 1.4)
+# the plunger, and its cable to the stand
+o = At(1.72, 0, -1.05, math.pi - .5)
+box(0, .22, 0, .46, .4, .36, tone(VELVET[0], 0), 'cloth', o, .03)
+for y in (.04, .4):
+    box(0, y, 0, .5, .06, .4, BRASS, 'metal', o, .015)
+star(o, 0, .22, .185, .11, GOLD)
+rod(o((0, .4, 0)), o((0, .74, 0)), .022, STEEL)
+rod(o((-.17, .75, 0)), o((.17, .75, 0)), .035, WOOD_DK, 'cloth', 8)
+P = [o((-.2, .04, -.1)), (1.62, .02, -.6), (1.35, .02, -.35), (1.16, .02, -.2)]
+tube(here, P, .02, BLACK, 'cloth', 5)
+solid(1.72, -1.05, .28, .25, .8)
+
+# ---------------------------------------------------------------------------
+# The sign, and the firework that stands on it
+# ---------------------------------------------------------------------------
+o = At(0, 0, SIGN, math.pi)
+for s in (-1, 1):
+    c = move(o, s * 2.2, 0, -.1)
+    turned(12, [(0, .34), (.1, .34), (.16, .24), (.3, .2)], BRASS, 'metal', c)
+    turned(12, [(.3, .13), (2.3, .11)], ENAMEL[1], 'metal', c)
+    for y in (.9, 1.6):
+        turned(12, [(y, .15), (y + .08, .15)], BRASS, 'metal', c)
+    rod(c((0, 1.5, -.05)), c((0, .02, -.75)), .045, ENAMEL[2])
+    n = 11  # velvet, tied back to the column
+    R_ = []
+    for y, w, out in ((2.24, .95, 0), (1.9, .8, 0), (1.45, .5, .02), (1.05, .24, .04), (.9, .3, .04), (.4, .38, .02), (.03, .44, .02)):
+        R_.append([(s * (2.12 - w * i / (n - 1)), y, .0 + out + .04 * (1 if i % 2 else -1)) for i in range(n)])
+    for A, B in zip(R_, R_[1:]):
+        for i in range(n - 1):
+            q = [o(p) for p in (A[i], A[i + 1], B[i + 1], B[i])]
+            col = tone(VELVET[i % 2], .06)
+            face(q, o((A[i][0], A[i][1], -3)), col, 'cloth')
+            q = [o((x, y, z - .03)) for x, y, z in (A[i], A[i + 1], B[i + 1], B[i])]
+            face(q, o((A[i][0], A[i][1], 3)), VELVET[1], 'cloth')
+    turned(8, [(-.05, .13), (.05, .13)], GOLD, 'cloth', move(o, s * 1.99, 1.0, .03))
+    solid(s * 2.1, SIGN, .3, .3, 4.1)
+box(0, 2.93, 0, 5.1, 1.5, .2, BRASS, 'metal', o, .05)
+box(0, 2.93, 0, 4.9, 1.32, .28, ENAMEL[0], 'metal', o, .04)
+box(0, 2.93, .06, 4.3, 1.0, .2, BRASS_HI, 'metal', o, .02)
+box(0, 2.93, .07, 4.2, .92, .2, NIGHT[2], 'cloth', o, .01)  # js/spectacles.js letters this
+edge = [(-2.3 + i * 4.6 / 18, y) for y in (2.36, 3.5) for i in range(19)] + [(s * 2.3, 2.36 + k * 1.14 / 5) for s in (-1, 1) for k in range(1, 5)]
+for i, (x, y) in enumerate(edge):
+    bulb(o, x, y, .17, .042, TIPS[i % 3])
+# scalloped valance under it
+for i in range(17):
+    w = 5.0 / 17
+    x = -2.5 + (i + .5) * w
+    P = [(x - w / 2, 2.2)] + [(x - math.cos(k / 6 * math.pi) * w / 2, 2.1 - math.sin(k / 6 * math.pi) * .14) for k in range(7)] + [(x + w / 2, 2.2)]
+    loft([[(a, b, .06) for a, b in P], [(a, b, .1) for a, b in P]], (VELVET[0], CREAM[0])[i % 2], 'cloth', o)
+arc = lambda r, n=18: [(math.cos(i / n * math.pi) * r, 3.66 + math.sin(i / n * math.pi) * r) for i in range(n + 1)]
+for r, z0, z1, col, kind in ((.86, -.09, .1, BRASS, 'metal'), (.76, -.1, .13, NIGHT[1], 'cloth')):
+    loft([[(x, y, z) for x, y in arc(r)] for z in (z0, z1)], col, kind, o)
+star(o, 0, 4.0, .13, .3, GOLD, 'metal', .09)
+for i in range(15):
+    a = math.radians(6 + 168 * i / 14)
+    d = (math.cos(a), math.sin(a))
+    far = (1.95, 1.5)[i % 2] + .25 * math.sin(a)
+    at = lambda r, u=0.0, z=0.0: o((d[0] * r - d[1] * u, 3.66 + d[1] * r + d[0] * u, z))
+    rod(at(.8), at(far), .035, BRASS_HI, 'metal', 6, .014)
+    q = o((d[0] * far, 3.66 + d[1] * far, 0))
+    bulb(here, *q, .085, TIPS[i % 3])
+    if i % 2 == 0:
+        for s in (-1, 1):  # a spray near the end
+            for r, u, z in ((far - .06, .17, 0), (far - .28, .19, .12)):
+                rod(at(far - .5), at(r, s * u, z * s), .014, BRASS, 'metal', 5, .008)
+                bulb(here, *at(r, s * u, z * s), .042, TIPS[(i + 1) % 3])
+
+# ---------------------------------------------------------------------------
+# What stands round it
+# ---------------------------------------------------------------------------
+def crate(o, w, h, full):
+    """An open box of rockets in straw."""
+    for s in (-1, 1):
+        for y in (.18, .5, .82):
+            box(0, h * y, s * w / 2, w, h * .28, .04, tone(WOOD, .1), 'cloth', o, .01)
+            box(s * w / 2, h * y, 0, .04, h * .28, w, tone(WOOD, .1), 'cloth', o, .01)
+        for u in (-1, 1):
+            box(s * w * .5, h / 2, u * w * .5, .09, h * 1.03, .09, WOOD_DK, 'cloth', o, .01)
+    box(0, h * .7, 0, w * .96, .06, w * .96, L('#d9b765'), 'cloth', o, .01)
+    for k in range(full):
+        x, z = rng.uniform(-.34, .34) * w, rng.uniform(-.34, .34) * w
+        col, nose = rng.choice(ROCKETS)
+        r = At(*o((x, h * .7, z)), rng.uniform(0, 6), 1, rng.uniform(-.3, .3))
+        turned(7, [(0, .055), (.3, .055)], col, 'cloth', r)
+        turned(7, [(.3, .07), (.46, .008)], nose, 'cloth', r)
+
+
+# the tent, on the left as you come from the main island
+tx, tz = -3.85, 2.55
+o = At(tx, 0, tz, math.atan2(-tx, -tz - 2.2))  # its open side toward the stand
+n, prof = 14, [(1.72, 1.42), (2.12, .92), (2.6, .42), (3.0, .07)]
+for i in range(n):
+    a, b = i / n * TAU, (i + 1) / n * TAU
+    col = (VELVET[0], CREAM[0])[i % 2]
+    pt = lambda y, r, t: (math.sin(t) * r, y, math.cos(t) * r)
+    for (y0, r0), (y1, r1) in zip(prof, prof[1:]):
+        q = [o(p) for p in (pt(y0, r0, a), pt(y0, r0, b), pt(y1, r1, b), pt(y1, r1, a))]
+        face(q, o((0, 0, 0)), tone(col, .04), 'cloth')
+        q = [o(p) for p in (pt(y0 - .03, r0 - .03, a), pt(y0 - .03, r0 - .03, b), pt(y1 - .03, r1 - .03, b), pt(y1 - .03, r1 - .03, a))]
+        face(q, o((0, 9, 0)), tuple(c * .8 for c in col), 'cloth')  # a little inside, or the bake goes dark where they touch
+    m, w = (a + b) / 2, 1.42 * TAU / n
+    turn = At(*o(pt(1.74, 1.42, m)), math.atan2(-tx, -tz - 2.2) + m)
+    P = [(-w / 2, 0)] + [(-math.cos(k / 6 * math.pi) * w / 2, -.1 - math.sin(k / 6 * math.pi) * .14) for k in range(7)] + [(w / 2, 0)]
+    loft([[(x, y, -.015) for x, y in P], [(x, y, .02) for x, y in P]], (GOLD, ENAMEL[1])[i % 2], 'cloth', turn)
+    if math.cos(m) < .5:  # the wall, all but the way in
+        q = [o(p) for p in (pt(0, 1.3, a), pt(0, 1.3, b), pt(1.74, 1.38, b), pt(1.74, 1.38, a))]
+        face(q, o((0, .8, 0)), tone(col, .04), 'cloth')
+        q = [o(p) for p in (pt(0, 1.27, a), pt(0, 1.27, b), pt(1.74, 1.35, b), pt(1.74, 1.35, a))]
+        face(q, o((math.sin(m) * 9, .8, math.cos(m) * 9)), tuple(c * .8 for c in col), 'cloth')
+for s in (-1, 1):
+    p = (s * 1.25, 0, .55)
+    turned(8, [(0, .07), (.06, .045), (1.76, .04)], BRASS, 'metal', move(o, *p))
+turned(8, [(2.96, .1), (3.03, .1), (3.1, .04), (3.75, .02)], BRASS, 'metal', o)
+ball(o, 0, 3.78, 0, .055, BRASS_HI)
+raw_flag = [(0, 3.7, 0), (.62, 3.55, .06), (0, 3.36, 0)]
+for q in (raw_flag, raw_flag[::-1]):
+    raw([o(p) for p in q], PINK, 'cloth')
+crate(At(*o((-.42, 0, .25)), .4), .62, .5, 7)
+crate(At(*o((.45, 0, -.2)), -.2), .7, .56, 8)
+lantern(o, 0, 1.5, .1, .9)
+for x, z, c in ((.62, .62, L('#3f6d7a')), (-.35, -.65, VELVET[0])):  # powder barrels
+    b = move(o, x, 0, z)
+    turned(12, [(0, .2), (.12, .235), (.3, .25), (.48, .235), (.6, .2)], c, 'cloth', b)
+    for y in (.13, .43):
+        turned(12, [(y, .25), (y + .05, .25)], BRASS, 'metal', b)
+solid(tx, tz, 1.05, 1.05, 3)
+
+# the mortars, on the right
+mx, mz = 3.9, 2.45
+o = At(mx, 0, mz, math.atan2(-mx, -mz - 2.2))
+for r in range(3):
+    y, z = .16 + r * .3, .55 - r * .52
+    box(0, y / 2 + .02, z, 2.1, y + .04, .5, tone(WOODS[r % 4], .06), 'cloth', o, .03)
+    box(0, y + .05, z + .235, 2.14, .06, .04, BRASS, 'metal', o, .01)
     for k in range(4):
-        yy=y+(k+.5)*h/4
-        for zz in (z-d/2,z+d/2):
-            box('crate slat',(x,yy,zz),(w,h/4-.018,.055),WOODS[(k+1)%5])
-    for xx in (x-w*.38,x+w*.38):
-        for zz in (z-d/2-.032,z+d/2+.032):
-            box('crate batten',(xx,y+h/2,zz),(.075,h+.03,.035),BRASS,bevel=.006)
-            for yy in (y+.08,y+h-.08):
-                ball('crate rivet',(xx,yy,zz-.02),.018,DARK)
-    for i in range(4):
-        box('crate lid',(x-w/2+(i+.5)*w/4,y+h,z),(w/4-.012,.045,d),WOODS[i])
-    for xx in (x-w/2,x+w/2):
-        box('crate end',(xx,y+h/2,z),(.05,h,d),WOODS[1])
-    star('crate star stencil',x,y+h*.52,z-d/2-.032,min(w,h)*.25,CREAM,vertical=True)
+        x = -.75 + k * .5
+        col = (ENAMEL[1], VELVET[0], NIGHT[1], L('#7a4a94'))[(k + r) % 4]
+        t = lean(0, 0, (x * .16, 1, -.22))
+        foot = (x, y + .03, z)
+        mortar(lambda p, t=t, foot=foot: o(tuple(a + b for a, b in zip(t(p), foot))), .16, .62, col)
+for s in (-1, 1):
+    box(s * 1.09, .5, 0, .08, 1.0, 1.5, WOODS[1], 'cloth', o, .03)
+    star(lambda p, s=s: o((s * (1.135 + p[2]), p[1], p[0])), 0, .5, 0, .26, GOLD, 'metal')
+solid(mx, mz, 1.1, 1.1, 1.6)
 
-# Open wooden mortar rack with genuinely hollow, thick-walled tubes.
-for x,z in ((5.65,27.45),(12.85,31.45)):
-    box('mortar rack floor',(x,2.08,z),(1.05,.16,1.15),WOODS[0],bevel=.025)
-    for xx in (x-.51,x+.51):
-        for yy in (2.26,2.62):
-            box('mortar rack side',(xx,yy,z),(.08,.15,1.15),WOODS[3],bevel=.012)
-    for zz in (z-.54,z+.54):
-        box('mortar rack end',(x,2.4,zz),(1.06,.58,.08),WOODS[2],bevel=.012)
-    for xx in (x-.27,x+.27):
-        for j in range(3):
-            zz=z-.34+j*.34
-            tube('mortar tube',(xx,2.15,zz),(xx,2.68,zz),.125,DARK,sides=10)
-            # Black recessed cap + visible annular metal lip, no solid top plug.
-            disc('mortar bore',(xx,zz),.103,2.681,INK,sides=10)
-            disc('mortar rim',(xx,zz),.13,2.88,STEEL,sides=10,inner=.101)
-            vs=[]
-            for yy in (2.68,2.88):
-                vs += [(xx+.101*math.cos(k*math.tau/10),yy,zz+.101*math.sin(k*math.tau/10)) for k in range(10)]
-            mesh_obj('mortar inner wall',vs,[[k,(k+1)%10,10+(k+1)%10,10+k] for k in range(10)],INK)
-            outer=[(xx+(vx-xx)*.13/.101,vy,zz+(vz-zz)*.13/.101) for vx,vy,vz in vs]
-            mesh_obj('mortar outer wall',outer,[[k,(k+1)%10,10+(k+1)%10,10+k] for k in range(10)],DARK)
-            tube('mortar brass band',(xx,2.59,zz),(xx,2.66,zz),.128,BRASS,sides=10)
-# Front-right stacked shells, securely boxed, no branded markings.
-crate(13.1,2,26.35)
-crate(13.1,2,27.12)
-crate(13.1,2.66,26.72,w=.66,h=.55,d=.62)
+# two show rockets, one each side, in barber's stripes
+for s, (col, nose) in zip((-1, 1), ((VELVET[0], ENAMEL[1]), (ENAMEL[1], VELVET[0]))):
+    o = At(s * 4.55, 0, -.55, -s * .3)
+    turned(16, [(0, .72), (.12, .72), (.18, .62), (.24, .6)], ENAMEL[0], 'metal', o)
+    turned(16, [(.15, .66), (.2, .665), (.21, .58)], BRASS, 'metal', o, (False, False))
+    for i in range(12):
+        a = i / 12 * TAU
+        bulb(o, math.sin(a) * .7, .15, math.cos(a) * .7, .04, TIPS[i % 3])
+    n, rows, y0, y1 = 16, 12, .52, 2.05
+    pt = lambda i, k: (math.sin((i + k * .67) / n * TAU) * .33, y0 + (y1 - y0) * k / rows, math.cos((i + k * .67) / n * TAU) * .33)
+    for k in range(rows):
+        for i in range(n):
+            q = [o(p) for p in (pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1))]
+            face(q, o((0, pt(0, k)[1], 0)), col if i % 4 < 2 else CREAM[0], 'cloth')
+    turned(16, [(.36, .2), (.46, .3), (.52, .36), (.6, .36)], BRASS, 'metal', o)
+    turned(16, [(2.03, .37), (2.13, .37)], BRASS, 'metal', o)
+    turned(16, [(2.13, .33), (2.4, .27), (2.66, .15), (2.86, .03)], nose, 'metal', o)
+    ball(o, 0, 2.9, 0, .06, BRASS_HI)
+    star(o, 0, 1.3, .335, .2, GOLD)
+    for i in range(3):  # fins, and the feet it stands on
+        f = At(*o((0, 0, 0)), -s * .3 + i / 3 * TAU + .5)
+        loft([[(-.025, y, z) for y, z in ((.24, .62), (.24, .5), (.62, .32), (1.12, .32), (.8, .58))], [(.025, y, z) for y, z in ((.24, .62), (.24, .5), (.62, .32), (1.12, .32), (.8, .58))]], nose, 'metal', f)
+    solid(s * 4.55, -.55, .6, .6, 2.95)
 
-# Striped pyro canopy, back left; open front reveals a workbench and crates.
-for x in (4.78,6.32):
-    for z in (31.55,33.55):
-        tube('canopy upright',(x,2,z),(x,3.72,z),.045,BRASS,sides=8)
-        ball('canopy pole cap',(x,3.74,z),.07,GOLD)
-for i in range(8):
-    z0=31.42+i*.285
-    for s in (-1,1):
-        mesh_obj('striped canvas roof',[(5.55,4.52,z0),(5.55+s*.96,3.72,z0),
-                   (5.55+s*.96,3.72,z0+.285),(5.55,4.52,z0+.285)],[[0,1,2,3]],PINK if i%2==0 else CREAM)
-    box('canopy back stripe',(4.59+(i+.5)*1.92/8,2.86,33.68),(1.92/8,1.72,.035),PINK if i%2==0 else CREAM)
-# Front scalloped roof border and gilt roof ridge.
-path('canopy ridge',[(5.55,4.54,31.38),(5.55,4.54,33.74)],.035,GOLD)
-for x in (4.59,6.51):
-    for i in range(8):
-        z=31.42+(i+.5)*.285
-        mesh_obj('canopy side scallop',[(x,3.73,z-.142),(x,3.73,z+.142),(x,3.48,z+.08),(x,3.48,z-.08)],[[0,1,2,3]],PINK if i%2==0 else CREAM)
-box('pyro bench',(5.55,2.83,33.1),(1.4,.12,.65),WOODS[2],bevel=.02)
-for x in (4.95,6.15):
-    box('bench leg',(x,2.4,33.1),(.12,.8,.48),NAVY)
-crate(5.2,2,32.8,w=.55,h=.48,d=.55)
-crate(5.95,2,32.9,w=.55,h=.58,d=.55)
-for i in range(3):
-    tube('bench shell',(5.15+i*.38,2.89,33.1),(5.15+i*.38,3.13,33.1),.09,(PINK,CYAN,GOLD)[i],r1=.07,sides=8)
-    ball('bench shell cap',(5.15+i*.38,3.15,33.1),.075,CREAM)
+# the two fountains
+for x, z in FOUNTAINS:
+    o = At(x, 0, z)
+    turned(12, [(0, .34), (.08, .34), (.13, .2), (.26, .13), (.34, .2), (.44, .3), (.5, .31), (.48, .25), (.4, .18)], BRASS, 'metal', o, (True, True))
+    for i in range(5):
+        a = i / 5 * TAU
+        t = lean(x + math.sin(a) * .13, z + math.cos(a) * .13, (math.sin(a) * .28, 1, math.cos(a) * .28), .38)
+        turned(8, [(0, .05), (.24, .05), (.25, .062), (.28, .062)], (VELVET[0], CREAM[0])[i % 2], 'cloth', t)
+        turned(8, [(.28, .035), (.285, .03)], BLACK, 'cloth', t)
+    solid(x, z, .3, .3, .7)
 
-# Twin searchlights, steel yokes and ribbed barrels aimed into open sky.
-for x,z in ((12.45,33.25),(13.35,33.25)):
-    tube('searchlight base',(x,2,z),(x,2.18,z),.34,NAVY,sides=12)
-    tube('searchlight pedestal',(x,2.17,z),(x,2.6,z),.10,BRASS,sides=10)
-    for xx in (x-.3,x+.3):
-        box('searchlight yoke',(xx,2.8,z),(.07,.6,.12),STEEL,bevel=.02)
-    a=Vector((x,2.72,z+.08)); b=Vector((x,3.28,z-.22))
-    tube('searchlight barrel',a,b,.27,NAVY,r1=.32,sides=12)
-    axis=(b-a).normalized()
-    for t in (.15,.35,.55,.8):
-        p=a+(b-a)*t
-        tube('barrel rib',p,p+axis*.035,.29,BRASS,sides=12)
-    tube('searchlight lens rim',b,b+axis*.06,.34,STEEL,sides=12)
-    tube('searchlight lens',b+axis*.061,b+axis*.068,.29,GLOWS[2],sides=12)
+# lanterns on a line, from one side of the way in round to the sign and back
+def post(deg):
+    a = math.radians(180 + deg)
+    return math.sin(a) * 5.82, math.cos(a) * 5.82
 
-# Firing console with a large T plunger, switches, gauges and cable outlet.
-box('console cabinet',(13.05,2.46,29.35),(1.03,.92,.72),NAVY,bevel=.06)
-box('console brass panel',(13.05,2.94,29.35),(1.0,.08,.7),BRASS,bevel=.025)
-box('plunger box',(13.25,3.11,29.45),(.43,.3,.4),RED,bevel=.025)
-tube('plunger stem',(13.25,3.26,29.45),(13.25,3.59,29.45),.035,STEEL,sides=8)
-tube('plunger T grip',(13.05,3.59,29.45),(13.45,3.59,29.45),.055,WOODS[0],sides=8)
-for i in range(3):
-    disc('console gauge',(12.75,29.13+i*.19),.067,2.986,INK,sides=12)
-    disc('console indicator',(12.75,29.13+i*.19),.036,2.989,GLOWS[i],sides=8)
-for x in (12.76,13.0,13.24):
-    box('console face vent',(x,2.47,28.982),(.11,.30,.012),DARK)
-# Reel with a visible spiral cable and winding handle.
-x,z=5.55,29.9
-for zz in (z-.22,z+.22):
-    tube('reel flange',(x,2.44,zz-.035),(x,2.44,zz+.035),.4,WOODS[3],sides=16)
-tube('reel drum',(x,2.44,z-.22),(x,2.44,z+.22),.22,DARK,sides=12)
-pts=[]
-for i in range(121):
-    t=i/120
-    a=t*math.tau*6
-    pts.append((x+.25*math.cos(a),2.44+.25*math.sin(a),z-.19+t*.38))
-path('reeled cable',pts,.024,INK,sides=5)
-for xx in (x-.36,x+.36):
-    box('reel stand',(xx,2.17,z),(.1,.34,.68),NAVY,bevel=.015)
-tube('reel crank',(x,2.44,z-.29),(x+.22,2.62,z-.29),.03,BRASS,sides=6)
-tube('crank handle',(x+.22,2.62,z-.29),(x+.22,2.62,z-.46),.045,WOODS[0],sides=8)
-# Safety cluster: stitched sandbags, red extinguisher and open water pail.
-for k in range(5):
-    ball('sandbag',(6.95+(k%2)*.38,2.13+(k//2)*.19,32.02),.24,ROPE,squash=(1,.52,.75),subdiv=1)
-    path('sandbag seam',[(6.78+(k%2)*.38,2.14+(k//2)*.19,31.88),(7.12+(k%2)*.38,2.14+(k//2)*.19,31.88)],.009,WOODS[0],sides=5)
-x,z=6.85,32.65
-tube('extinguisher bottle',(x,2.08,z),(x,2.61,z),.13,RED,sides=12)
-ball('extinguisher shoulder',(x,2.6,z),.13,RED,squash=(1,.65,1))
-box('extinguisher handle',(x,2.77,z),(.23,.05,.1),DARK,bevel=.012)
-tube('extinguisher valve',(x,2.65,z),(x,2.77,z),.045,BRASS,sides=8)
-path('extinguisher hose',[(x+.05,2.72,z),(x+.2,2.65,z),(x+.22,2.25,z)],.025,INK)
-# Pail taper, dark recessed interior, water below lip and arched handle.
-x,z=7.35,32.6
-tube('water pail',(x,2.02,z),(x,2.4,z),.15,STEEL,r1=.21,sides=12)
-disc('pail interior',(x,z),.193,2.402,INK,sides=12)
-disc('water surface',(x,z),.176,2.405,WATER,sides=12)
-disc('pail rolled lip',(x,z),.218,2.42,BRASS,sides=12,inner=.19)
-path('pail handle',[(x+.21*math.cos(i*math.pi/12),2.39+.28*math.sin(i*math.pi/12),z) for i in range(13)],.018,BRASS)
 
-# Validate authoring constraints before consolidation erases semantic names.
-# Ground paint is intentionally allowed <= .01 above the plane.
-for obj in list(bpy.context.scene.objects):
-    if obj.type!='MESH':continue
-    for v in obj.data.vertices:
-        x,y,z=-v.co.x,v.co.z,-v.co.y
-        assert 4.2-1e-5 <= x <= 14.3+1e-5 and 24.7-1e-5 <= z <= 34.3+1e-5, (obj.name,'overhang',x,y,z)
-        if 6.5 <= x <= 12 and 26 <= z <= 31.2:
-            assert y <= 2.01001,(obj.name,'launch clearance',x,y,z)
-        if 8 <= x <= 10.5 and 25 <= z <= 26.5:
-            assert y <= 2.10001,(obj.name,'entrance clearance')
-        if 7.5 <= x <= 11 and y > 2.011:
-            assert y <= 2.3+(z-29.1)/.95+1e-5,(obj.name,'rocket clearance',x,y,z)
-        if 7.55+1e-5 < x < 10.95-1e-5 and 3.8+1e-5 < y < 4.9-1e-5:
-            assert z >= 32.9-1e-5,(obj.name,'sign obstruction')
+for s in (-1, 1):
+    tops = []
+    for k, deg in enumerate((36, 63, 90, 117)):
+        x, z = post(s * deg)
+        o = At(x, 0, z)
+        turned(10, [(0, .17), (.1, .16), (.16, .08), (.26, .06)], BRASS, 'metal', o)
+        turned(8, [(.26, .05), (2.2, .04)], ENAMEL[1], 'metal', o)
+        turned(8, [(1.1, .065), (1.18, .065)], BRASS, 'metal', o)
+        turned(8, [(2.18, .1), (2.24, .12), (2.28, .06)], BRASS, 'metal', o)
+        turned(10, [(2.28, .06), (2.36, .14), (2.46, .165), (2.56, .14), (2.64, .06)], (1, 1, 1), TIPS[k % 3], o)
+        turned(8, [(2.62, .08), (2.68, .02), (2.76, .012)], BRASS, 'metal', o)
+        solid(x, z, .15, .15, 2.7)
+        tops.append((x, 2.18, z))
+    tops.append((-s * 2.6, 2.9, SIGN))  # post() counts the other way round
+    for j, (a, b) in enumerate(zip(tops, tops[1:])):
+        n = 8 if j < 3 else 12
+        at = lambda t: tuple(p + (q - p) * t - (1.7 * t * (1 - t) if i == 1 else 0) for i, (p, q) in enumerate(zip(a, b)))
+        for i in range(n):
+            rod(at(i / n), at((i + 1) / n), .012, BLACK, 'cloth', 4)
+            if i:
+                q = at(i / n)
+                kind = TIPS[(i + j) % 3]
+                turned(6, [(-.22, .03), (-.15, .075), (-.09, .075), (-.03, .03)], (1, 1, 1), kind, move(here, *q))
 
-parts=consolidate([o for o in bpy.context.scene.objects if o.type=='MESH'],'Spectacles')
-tris=sum(len(p.vertices)-2 for o in parts for p in o.data.polygons)
-assert tris<=45000, tris
-assert len(parts)<=8, len(parts)
-# Remove unused source finishes from the .blend as well as the export.
-for material in list(bpy.data.materials):
-    if material.users==0:bpy.data.materials.remove(material)
-bpy.ops.object.select_all(action='DESELECT')
-for obj in parts:obj.select_set(True)
-bpy.context.view_layer.objects.active=parts[0]
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'spectacles-island.blend'))
-bpy.ops.export_scene.gltf(filepath=str(OUT/'spectacles-island.glb'),
-    export_format='GLB',use_selection=True,export_apply=True,
-    export_animations=False,export_cameras=False,export_lights=False,
-    export_yup=True)
-size=(OUT/'spectacles-island.glb').stat().st_size
-assert size<=1200000, f'GLB exceeds 1.2 MB: {size}'
-print('SPECTACLES_ISLAND_COMPLETE',len(parts),'materials',tris,'triangles',size,'bytes',flush=True)
+underneath([ENAMEL[0], ENAMEL[2]], ROCK, '', R / LANDING)
 
-# Render-only equipment; asset saved/exported before these objects exist.
-scene=bpy.context.scene
-scene.render.engine='BLENDER_EEVEE'
-scene.render.resolution_x=1000
-scene.render.resolution_y=680
-scene.render.resolution_percentage=100
-scene.render.image_settings.file_format='PNG'
-scene.render.filepath=str(OUT/'previews'/'spectacles-island.png')
-scene.render.film_transparent=False
-scene.world.use_nodes=True
-scene.world.node_tree.nodes['Background'].inputs['Color'].default_value=(*linear('#8b9eae'),1)
-scene.world.node_tree.nodes['Background'].inputs['Strength'].default_value=.8
-scene.view_settings.view_transform='Standard'
-scene.view_settings.look='None'
-scene.view_settings.exposure=0
-scene.view_settings.gamma=1
-render_objects=[]
-def area(name,location,power,size):
-    data=bpy.data.lights.new('Spectacles '+name,'AREA')
-    data.energy=power;data.shape='DISK';data.size=size
-    obj=bpy.data.objects.new('Spectacles '+name,data)
-    scene.collection.objects.link(obj);obj.location=point(*location)
-    obj.rotation_euler=(point(9.25,1,29.5)-obj.location).to_track_quat('-Z','Y').to_euler()
-    render_objects.append(obj)
-area('preview key',(3,14,20),1900,9)
-area('preview fill',(18,9,27),1100,8)
-area('preview rim',(7,11,37),1600,7)
-camdata=bpy.data.cameras.new('Spectacles preview camera')
-cam=bpy.data.objects.new('Spectacles preview camera',camdata)
-scene.collection.objects.link(cam);render_objects.append(cam)
-cam.location=point(19,12,15)
-cam.rotation_euler=(point(9.25,1.6,29.5)-cam.location).to_track_quat('-Z','Y').to_euler()
-camdata.type='ORTHO';camdata.ortho_scale=17.5
-scene.camera=cam
-try:
-    (OUT/'previews').mkdir(exist_ok=True)
-    bpy.ops.render.render(write_still=True)
-finally:
-    scene.camera=None
-    for obj in render_objects:
-        data=obj.data
-        bpy.data.objects.remove(obj,do_unlink=True)
-        if isinstance(data,bpy.types.Camera):bpy.data.cameras.remove(data)
-        else:bpy.data.lights.remove(data)
+# ---------------------------------------------------------------------------
+off = point(C)
+for v, f, c in bag.values():
+    v[:] = [tuple(a + b for a, b in zip(p, off)) for p in v]
+assemble('Spectacles', lambda x, y, z: abs(y - C[1]) < .04 and math.hypot(x - C[0], z - C[2]) < 5.5)
+cloud('Spectacles cloud', C[0], C[1] - 4.7, C[2], [(math.cos(i / 8 * TAU) * 3.5, math.sin(i / 8 * TAU) * 3.5, 2.75 + .5 * math.sin(i * 2.4)) for i in range(8)])
+export('spectacles-island')
+SOLID.append((0, SIGN, 2.6, .2, 4.2))
+for x, z, hx, hz, top in SOLID:
+    low = 2.1 if hx == 2.6 else 0  # the sign, which you can walk under
+    print(f"      {{ x: {x + C[0]:g}, z: {z + C[2]:g}, hx: {hx:g}, hz: {hz:g}, top: {top + C[1]:g}, base: {C[1] + low:g} }},")
 
-# Solid prop groups for room.js. Thin strings, cloth bunting and floor paint
-# are not solid. Conservative boxes cover each assembled group's silhouette.
-# [
-#   { x: 4.9, z: 25.5, hx: .16, hz: .16, top: 4.36, base: 2 }, // lamp
-#   { x: 4.9, z: 29.5, hx: .16, hz: .16, top: 4.36, base: 2 }, // lamp
-#   { x: 4.9, z: 33.5, hx: .16, hz: .16, top: 5.87, base: 2 }, // lamp / flagpole
-#   { x: 13.6, z: 25.5, hx: .16, hz: .16, top: 4.36, base: 2 }, // lamp
-#   { x: 13.6, z: 29.5, hx: .16, hz: .16, top: 4.36, base: 2 }, // lamp
-#   { x: 13.6, z: 33.5, hx: .16, hz: .16, top: 5.87, base: 2 }, // lamp / flagpole
-#   { x: 9.25, z: 33.04, hx: 2.11, hz: .35, top: 5.70, base: 2 }, // marquee
-#   { x: 5.65, z: 27.45, hx: .56, hz: .59, top: 2.88, base: 2 }, // mortar rack
-#   { x: 12.85, z: 31.45, hx: .56, hz: .59, top: 2.88, base: 2 }, // mortar rack
-#   { x: 13.1, z: 26.735, hx: .40, hz: .75, top: 3.24, base: 2 }, // shell crates
-#   { x: 5.55, z: 32.56, hx: .97, hz: 1.22, top: 4.58, base: 2 }, // canopy / bench
-#   { x: 12.45, z: 33.14, hx: .35, hz: .45, top: 3.51, base: 2 }, // searchlight
-#   { x: 13.35, z: 33.14, hx: .35, hz: .45, top: 3.51, base: 2 }, // searchlight
-#   { x: 13.05, z: 29.35, hx: .52, hz: .37, top: 3.65, base: 2 }, // firing console
-#   { x: 5.55, z: 29.83, hx: .42, hz: .42, top: 2.84, base: 2 }, // cable reel
-#   { x: 7.13, z: 32.3, hx: .46, hz: .49, top: 2.80, base: 2 }, // safety gear
-# ]
+if 'preview' in sys.argv:
+    at = lambda x, y, z: (x + C[0], y + C[1], z + C[2])
+    pictures('spectacles-island', {
+        'spectacles-island': (at(0, 6.5, -11.5), at(0, 1.0, .4), 32),
+        'spectacles-in': (at(0, 1.9, -5.6), at(0, 1.9, 2), 24),
+        'spectacles-side': (at(-7.5, 3.2, -4.5), at(0, 1.2, 1), 30),
+        'spectacles-far': (at(0, .6, -19), at(0, 1.5, 0), 38)}, keep=('spectacles-island',))
