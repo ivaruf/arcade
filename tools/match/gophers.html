@@ -14,6 +14,13 @@
 -->
 <style>body { font: 14px ui-monospace, monospace; background: #0b0f1a; color: #cfe; }</style>
 <pre id="out"></pre>
+<script>
+  // A window behind others gets its timers once a second, and these would hop. A worker's clock is left alone.
+  const beats = new Map(), clock = new Worker(URL.createObjectURL(new Blob(['onmessage = (e) => setInterval(() => postMessage(e.data.id), e.data.ms)'])));
+  clock.onmessage = (e) => beats.get(e.data)?.();
+  window.setInterval = (fn, ms) => { const id = beats.size + 1; beats.set(id, fn); clock.postMessage({ id, ms }); return id; };
+  window.clearInterval = (id) => beats.set(id, null);
+</script>
 <script type="module">
   import { createMeeting } from '../../js/meet.js';
   const q = new URLSearchParams(location.search), n = Math.min(50, +(q.get('n') ?? 5));
@@ -26,7 +33,7 @@
     if (g.fly) g.y = 1.5;
     g.meeting = createMeeting({
       me: () => ({ x: g.x, y: g.y, z: g.z, yaw: g.yaw, fly: g.fly, ground: !g.fly, sit: false, busy: false }),
-      look: { name: `TEST ${i + 1}`, worn: i % 3 ? [HATS[i % HATS.length]] : [] }, cap: 8, want: 24,
+      look: { name: `TEST ${i + 1}`, worn: i % 3 ? [HATS[i % HATS.length]] : [] }, cap: 8, want: 24, stay: true,
     });
     all.push(g);
     setTimeout(() => g.meeting.join(), i * 250);

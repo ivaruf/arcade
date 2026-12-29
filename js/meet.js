@@ -42,8 +42,8 @@ async function ice() {
   return { iceServers: pass?.servers ?? [STUN] };
 }
 
-/** me(), look: see crowd.js. onChange(status): 'off' | 'knocking' | 'in' | 'alone' */
-export function createMeeting({ me, look, cap, want, onChange }) {
+/** me(), look: see crowd.js. onChange(status): 'off' | 'knocking' | 'in' | 'alone'. stay: for test gophers, which do not leave with their window */
+export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
   let crowd = null, socket = null, timer = 0, retry = 0, wait = 0, hidden = 0, status = 'off', asked = 0;
   const calls = new Map(); // id -> { pc, n, mine, early, batch }
 
@@ -215,6 +215,7 @@ export function createMeeting({ me, look, cap, want, onChange }) {
 
   document.addEventListener('visibilitychange', () => {
     clearTimeout(hidden);
+    if (stay) return;
     if (document.hidden) hidden = setTimeout(() => { if (crowd) { leave(); hidden = -1; } }, HIDDEN_MS);
     else if (hidden === -1) { hidden = 0; join(); }
   });
