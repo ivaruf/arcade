@@ -1,4 +1,5 @@
-import { FURNISH, inFront, mergeStatic } from './room.js';
+import { FURNISH, inFront } from './room.js';
+import { shopSign } from './signs.js';
 import { t } from './i18n.js';
 // wardrobe.js imports nothing, which is what makes its fold safe to borrow:
 // it bakes normals the way the shader lights a squashed sphere, and a pet is
@@ -159,53 +160,20 @@ function roundedPetBox(scene,name,parent,mat,pos,size,exponent=.35,segments=20) 
 }
 
 const PLACE = FURNISH.pets, STAND = inFront(PLACE, 1.6);
+/** Where each sits in the cottage, in PETS' order: the cushion, the stump, the tub. */
+const SEATS = [[-.6,.64,0],[0,.71,-.06],[.6,.6,.02]];
+/** The cottage is in main-island.glb (gateways.py, shop_pets); this is who lives in it, and the lettering. */
 function station(scene) {
-  const B = BABYLON, root = new B.TransformNode('Pet companion machine', scene);
+  const B = BABYLON, root = new B.TransformNode('Pet cottage', scene);
   root.position.set(PLACE.x,0,PLACE.z); root.rotation.y = PLACE.yaw;
-  const teal=material(scene,'Pet enamel','#25465b'), brass=material(scene,'Pet brass','#d6ae6d',.35);
-  const dark=material(scene,'Pet recess','#132a38'), mint=material(scene,'Pet buttons','#70d9bb');
-  function box(name,w,h,d,x,y,z,mat) {
-    const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
-    m.parent=root;m.position.set(x,y,z);m.material=mat;m.isPickable=false;return m;
-  }
-  box('Pet machine base',2.1,.25,1.3,0,.125,0,brass);
-  box('Pet display backing',1.95,2.05,.35,0,1.22,-.43,dark);
-  // Sit on the plinth with a 3 cm side reveal. The old panels extended into
-  // it with identical outer X faces, causing camera-dependent depth flicker.
-  for(const x of [-.94,.94]) box('Pet rounded-side housing',.16,2.20,1.25,x,1.35,0,teal);
-  box('Pet console',1.85,.28,.6,0,.76,.37,teal);
-  box('Pet marquee housing',2.12,.46,1.3,0,2.45,0,teal);
-  for(const x of [-.6,-.2,.2,.6]) {
-    const b= B.MeshBuilder.CreateCylinder('Pet selection button',{diameter:.17,height:.08,tessellation:20},scene);
-    b.parent=root;b.position.set(x,.94,.48);b.material=mint;b.isPickable=false;
-  }
-  const texture=new B.DynamicTexture('Pet machine lettering',{width:1024,height:224},scene,false);
-  // Drawn once now and once per language switch, never per frame; the word is
-  // shrunk to fit because KJÆLEDYR is twice as long as PETS.
-  const letter=()=>{
-    const ctx=texture.getContext();ctx.fillStyle='#142d3b';ctx.fillRect(0,0,1024,224);
-    const word=t('sign.pets');let size=105;ctx.font=`bold ${size}px system-ui`;
-    const wide=ctx.measureText(word).width;if(wide>900){size*=900/wide;ctx.font=`bold ${size}px system-ui`;}
-    ctx.fillStyle='#e8f9e8';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(word,512,146);texture.update();
-  };
-  letter();document.addEventListener('arcade:lang',letter);
-  const ink=new B.StandardMaterial('Pet sign ink',scene);ink.disableLighting=true;
-  ink.emissiveTexture=texture;ink.emissiveColor=B.Color3.Black();ink.diffuseColor=B.Color3.Black();
-  const face=B.MeshBuilder.CreatePlane('PETS sign',{width:1.84,height:.39},scene);
-  face.parent=root;face.position.set(0,2.45,.66);face.rotation.y=Math.PI;face.material=ink;face.isPickable=false;
-  for(const layer of scene.effectLayers || []) layer.addExcludedMesh?.(face);
+  shopSign(root,'sign.pets',1.54,.29,2.1,.735,'#70d9bb');
   const displays=PETS.map((spec,i)=>{
-    const pet=creature(scene,spec.id,true);pet.root.parent=root;pet.root.position.set((i-(PETS.length-1)/2)*.60,1.03,.05);pet.root.scaling.setAll(.57);return pet;
+    const pet=creature(scene,spec.id,true);pet.root.parent=root;pet.root.position.set(...SEATS[i]);pet.root.scaling.setAll(.62);return pet;
   });
-  // The cabinet is a few dozen still parts around three pets that animate:
-  // fold the cabinet (room.js mergeStatic), leave the pets to their own fold.
-  const alive=new Set(displays.flatMap((p)=>p.root.getChildMeshes(false)));
-  const cabinet=mergeStatic(root.getChildMeshes(false),{keep:(m)=>alive.has(m),cell:1e6,label:'Pet machine'});
-  // The cabinet never moves, and neither do the pets until someone is close
-  // enough to see them breathe (see createPets' animate): freeze the lot.
-  // (mergeStatic hands its meshes back unparented, hence the two lists.)
-  for(const m of [...cabinet,...root.getChildMeshes(false)]) m.freezeWorldMatrix();
-  return { displays, alive:[...alive], cabinet, blocker:{x:PLACE.x,z:PLACE.z,hx:.7,hz:1.1,base:0,top:2.7},
+  // Nothing here moves until someone is close enough to see the pets breathe
+  // (see createPets' animate): freeze the lot.
+  for(const m of root.getChildMeshes(false)) m.freezeWorldMatrix();
+  return { displays, alive:displays.flatMap((p)=>p.root.getChildMeshes(false)), blocker:{x:PLACE.x,z:PLACE.z,hx:.8,hz:1.1,base:0,top:2.9},
     inReach(p){return Math.abs(p.y)<.3 && Math.hypot(p.x-STAND.x,p.z-STAND.z)<1.2;} };
 }
 
@@ -247,7 +215,7 @@ export function createPets(scene) {
     const camera=scene.activeCamera;
     if(!camera || BABYLON.Vector3.Distance(camera.globalPosition,centre)>DISPLAY_RANGE) return false;
     const planes=scene.frustumPlanes;
-    return !planes || !machine.cabinet.length || machine.cabinet.some(m=>m.isInFrustum(planes));
+    return !planes || machine.alive.some(m=>m.isInFrustum(planes));
   }
   let selected=null, spawned=false, preview=null, closeHandler=null;
   const dialog=document.getElementById('pets-dialog'), status=document.getElementById('pet-status');

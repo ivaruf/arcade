@@ -702,6 +702,270 @@ def landing_archive():
     return underneath([WOODS[2], L('#5d4a3e')], [L(h) for h in ('#5a5568', '#676177', '#4d485a', '#736c82')], 'Landing cloud')
 
 
+# ---------------------------------------------------------------------------
+# The two shops, in step with FURNISH in room.js. z is the front, and the viewer's left is +x. js/customization.js puts the
+# head on the dummy, js/pets.js the pets on their places, and both letter the sign.
+# ---------------------------------------------------------------------------
+VELVET = [L(h) for h in ('#a3323f', '#8f2a37', '#b43c48')]
+CREAM = [L(h) for h in ('#f1e4c8', '#eadbbb')]
+ROSE, PLUM = L('#d9725f'), L('#6d4a7c')
+
+
+def strip(at, P, x0, x1, thick, col, kind='cloth'):
+    """A sheet x0..x1 wide following P, points (y, z), with a little body so both sides show."""
+    for (y0, z0), (y1, z1) in zip(P, P[1:]):
+        d = math.hypot(y1 - y0, z1 - z0)
+        y1, z1 = y1 + (y1 - y0) / d * .006, z1 + (z1 - z0) / d * .006  # lapped, so no line shows at the bend
+        n = ((z1 - z0) / d * thick / 2, -(y1 - y0) / d * thick / 2)
+        sec = lambda x: [(x, y0 + n[0], z0 + n[1]), (x, y1 + n[0], z1 + n[1]), (x, y1 - n[0], z1 - n[1]), (x, y0 - n[0], z0 - n[1])]
+        loft([sec(x0), sec(x1)], col, kind, at)
+
+
+def bulbs(at, P, r=.032, z=0.0):
+    for x, y in P:
+        disc(at, x, y, z, z + .02, r * 1.35, BRASS, n=8)
+        turned(6, [(y - r, r * .5), (y, r), (y + r, r * .5)], (1, 1, 1), 'lantern', lambda p, x=x: at((p[0] + x, p[1], p[2] + z + r)))
+
+
+def shop_dress(at):
+    """A little theatre: velvet, a striped awning, a dummy on a podium between the mirror and the rail."""
+    box(0, .05, .02, 2.12, .1, 1.42, ENAMEL[2], 'metal', at, .03)
+    box(0, .115, .02, 2.04, .03, 1.34, BRASS, 'metal', at, .01)
+    for i in range(9):
+        box(-.88 + i * .22, .14, .03, .21, .03, 1.24, tone(PLANK[i % 4], .06), 'cloth', at, .008)
+    # walls: enamel outside, striped paper inside
+    box(0, 1.2, -.62, 1.98, 2.1, .08, ENAMEL[0], 'metal', at, .02)
+    for i in range(12):
+        w = 1.84 / 12
+        box(-.92 + w * (i + .5), 1.22, -.572, w - .002, 2.0, .02, CREAM[0] if i % 2 else L('#dba79a'), 'cloth', at, .002)
+    box(0, .3, -.555, 1.84, .3, .03, WOODS[1], 'cloth', at, .01)
+    box(0, .46, -.545, 1.84, .035, .05, BRASS, 'metal', at, .01)
+    for s in (-1, 1):
+        box(s * .96, 1.2, -.27, .07, 2.1, .72, ENAMEL[1], 'metal', at, .02)
+        for y in (.72, 1.62):  # panels on the outside
+            box(s * 1.0, y, -.27, .02, .74, .52, BRASS, 'metal', at, .008)
+            box(s * 1.007, y, -.27, .02, .67, .45, ENAMEL[0], 'metal', at, .008)
+        o = lambda p, s=s: at((p[0] + s * .95, p[1], p[2] + .56))
+        turned(10, [(.1, .09), (.2, .09), (.24, .05), (2.02, .045), (2.06, .08), (2.14, .08)], BRASS, 'metal', o)
+        ball(o, 0, 1.1, 0, .065, BRASS_HI)
+        # curtain, tied back to the column
+        n = 14
+        rings_ = []
+        for y, w, out in ((2.12, .34, 0), (1.75, .31, 0), (1.35, .2, .02), (1.12, .1, .03), (.95, .15, .03), (.55, .19, .02), (.17, .22, .02)):
+            top = [(s * (.9 - w * i / (n - 1)), y, .49 + out + .028 * (1 if i % 2 else -1) * min(1, w / .2)) for i in range(n)]
+            rings_.append((top, [(x, y1, z - .035) for x, y1, z in top]))
+        for (A, A2), (B, B2) in zip(rings_, rings_[1:]):
+            for i in range(n - 1):
+                col = tone(VELVET[i % 2], .06)
+                face([at(p) for p in (A[i], A[i + 1], B[i + 1], B[i])], at((A[i][0], A[i][1], -2)), col, 'cloth')
+                face([at(p) for p in (A2[i], A2[i + 1], B2[i + 1], B2[i])], at((A[i][0], A[i][1], 3)), VELVET[1], 'cloth')
+        box(s * .85, 1.12, .52, .17, .05, .1, GOLD, 'metal', at, .015)
+        tube(at, [(s * .79, 1.1, .57), (s * .78, .93, .57)], .014, GOLD, 'cloth', 5)
+        turned(6, [(.8, .035), (.92, .018)], GOLD, 'cloth', lambda p, s=s: at((p[0] + s * .78, p[1], p[2] + .57)))
+    box(0, 2.13, -.02, 2.0, .06, 1.26, ENAMEL[0], 'metal', at, .015)  # ceiling
+    for x in (-.45, 0, .45):  # light down on the stage
+        turned(8, [(2.03, .07), (2.1, .05)], (1, 1, 1), 'lantern', lambda p, x=x: at((p[0] + x, p[1], p[2] + .3)))
+    # awning
+    P = [(2.2 - .27 * (1 - math.cos(a)), .6 + .4 * math.sin(a)) for a in (0, .4, .8, 1.15, 1.45)]
+    n, w = 11, 2.2 / 11
+    for i in range(n):
+        x0, col = -1.1 + i * w, (VELVET[0], CREAM[0])[i % 2]
+        strip(at, P, x0, x0 + w, .025, col)
+        y, z = P[-1]
+        half = [(x0 + w / 2 - math.cos(a) * w / 2, y + .015 - math.sin(a) * .095) for a in [k / 6 * math.pi for k in range(7)]]
+        loft([[(x, v, z - .014) for x, v in half], [(x, v, z + .012) for x, v in half]], col, 'cloth', at)
+    # fascia with a crown over it, all round with bulbs
+    box(0, 2.42, .56, 2.14, .48, .16, ENAMEL[0], 'metal', at, .03)
+    box(0, 2.42, .645, 1.98, .4, .02, BRASS, 'metal', at, .01)
+    box(0, 2.42, -.02, 2.0, .44, 1.1, ENAMEL[2], 'metal', at, .05)
+    crown = lambda r, k: [(math.cos(a) * r, 2.66 + math.sin(a) * r * k) for a in [i / 12 * math.pi for i in range(13)]]
+    for r, z0, z1, col, kind in ((.56, .5, .62, BRASS, 'metal'), (.49, .5, .632, VELVET[0], 'cloth')):
+        loft([[(x, y, z) for x, y in crown(r, .52)] for z in (z0, z1)], col, kind, at)
+    # a hat on the crown says what it is before the letters do
+    box(0, 2.725, .65, .36, .025, .04, BLACK, 'cloth', at, .008)
+    box(0, 2.815, .65, .21, .17, .04, BLACK, 'cloth', at, .008)
+    box(0, 2.76, .656, .215, .035, .042, GOLD, 'metal', at, .006)
+    bulbs(at, [(math.cos(a) * .525, 2.66 + math.sin(a) * .525 * .52) for a in [i / 8 * math.pi for i in range(9)]], .024, .62)
+    for s in (-1, 1):
+        ball(at, s * .98, 2.74, .54, .075, BRASS_HI)
+        turned(8, [(2.64, .07), (2.68, .04)], BRASS, 'metal', lambda p, s=s: at((p[0] + s * .98, p[1], p[2] + .54)))
+    # podium and dummy
+    o = lambda p: at((p[0], p[1], p[2] - .02))
+    turned(20, [(.15, .4), (.25, .4), (.27, .37)], VELVET[1], 'cloth', o)
+    turned(20, [(.24, .41), (.275, .41), (.285, .385)], BRASS_HI, 'metal', o)
+    turned(8, [(.28, .15), (.31, .13), (.34, .035), (.6, .03)], BRASS, 'metal', o)
+    for a, b in zip(((.56, .1), (.62, .185), (.74, .19), (.86, .15), (.98, .19), (1.07, .19), (1.13, .11), (1.2, .075)), ((.62, .185), (.74, .19), (.86, .15), (.98, .19), (1.07, .19), (1.13, .11), (1.2, .075), (1.26, .07))):
+        turned(14, [a, b], ROSE, 'cloth', lambda p: o((p[0] * 1.12, p[1], p[2] * .82)), (a[0] == .56, False))
+    for y in (.66, .86, 1.04):
+        ball(o, 0, y, .15 if y != .86 else .125, .02, GOLD, n=6)
+    for s in (-1, 1):  # bow tie
+        loft([[(s * .02, 1.115, .1), (s * .02, 1.155, .1), (s * .02, 1.155, .15), (s * .02, 1.115, .15)], [(s * .125, 1.075, .1), (s * .125, 1.195, .1), (s * .125, 1.195, .15), (s * .125, 1.075, .15)]], ENAMEL[1], 'cloth', o)
+    ball(o, 0, 1.135, .13, .032, GOLD, n=6)
+    # the mirror, on the viewer's right
+    m = lambda p: At(*at((-.6, 0, -.3)), math.radians(MIRROR))(p)
+    oval = lambda k: [(math.sin(i / 24 * TAU) * .235 * k, 1.13 + math.cos(i / 24 * TAU) * .56 * k) for i in range(24)]
+    loft([[(x, y, z) for x, y in oval(k)] for k, z in ((1.12, -.03), (1.16, 0), (1.1, .035), (.98, .03))], BRASS_HI, 'metal', m)
+    face([m((x, y, .034)) for x, y in oval(.99)], m((0, 1.1, -1)), L('#a9cfd6'), 'metal')
+    for a, b in ((-.08, .05), (.1, .03)):
+        face([m(p) for p in ((a - b - .05, .85, .037), (a + b - .05, .85, .037), (a + b + .07, 1.42, .037), (a - b + .07, 1.42, .037))], m((0, 1.1, -1)), L('#d7edf0'), 'metal')
+    for s in (-1, 1):
+        rod(m((s * .28, .16, -.12)), m((s * .24, 1.13, 0)), .022, BRASS)
+        rod(m((s * .28, .16, .12)), m((s * .24, 1.13, 0)), .022, BRASS)
+    # the rail and what hangs on it
+    for x in (.36, .84):
+        rod(at((x, .15, -.33)), at((x, 1.72, -.33)), .018, BRASS)
+    rod(at((.31, 1.72, -.33)), at((.89, 1.72, -.33)), .02, BRASS_HI)
+    for i, (col, drop) in enumerate(((L('#2f7f86'), .72), (GOLD, .6), (PLUM, .8), (L('#5f8d3c'), .56), (ROSE, .74))):
+        x = .42 + i * .092
+        rod(at((x, 1.72, -.33)), at((x, 1.64, -.33)), .008, STEEL, n=5)
+        h = At(*at((x, 0, -.33)), at_yaw(at) - .75)  # turned a little toward whoever looks in
+        sec = lambda w, y, d: [(-w, y, -d), (w, y, -d), (w, y, d), (-w, y, d)]
+        loft([sec(.018, 1.65, .05), sec(.034, 1.59, .17), sec(.036, 1.35, .13), sec(.042, 1.6 - drop, .19)], tone(col, .05), 'cloth', h)
+        box(0, 1.6 - drop + .05, 0, .088, .025, .385, tuple(min(1, c * 1.7) for c in col), 'cloth', h, .004)
+    # hat boxes under it, a hat left on top
+    y = .155
+    for r, h, col, dx in ((.19, .2, L('#3f8b8d'), 0), (.155, .17, L('#e3b85f'), .03), (.12, .13, L('#cf6f7c'), -.01)):
+        b = lambda p, dx=dx: at((p[0] + .62 + dx, p[1], p[2] + .08))
+        turned(16, [(y, r), (y + h, r)], col, 'cloth', b)
+        turned(16, [(y + h - .05, r + .012), (y + h + .012, r + .012)], CREAM[0], 'cloth', b)
+        y += h + .012
+    turned(14, [(y, .15), (y + .012, .15), (y + .014, .085), (y + .1, .07), (y + .115, .03)], L('#d9b36a'), 'cloth', b)
+    turned(14, [(y + .012, .09), (y + .04, .086)], VELVET[0], 'cloth', b)
+
+
+MIRROR = -72
+
+
+def shop_pets(at):
+    """A cottage with a garden in it: a shingled gable, a picket fence and a place of its own for each of the three."""
+    box(0, .05, .02, 2.12, .1, 1.42, OLD[1], 'stone', at, .03)
+    box(0, .12, .02, 2.02, .05, 1.32, GRASS[0], 'cloth', at, .015)
+    # walls
+    for i in range(10):
+        w = 1.9 / 10
+        box(-.95 + w * (i + .5), 1.13, -.6, w - .006, 1.95, .07, tone(PLANK[i % 4], .07), 'cloth', at, .012)
+    face([at(p) for p in ((-.9, .5, -.56), (.9, .5, -.56), (.9, 2.05, -.56), (-.9, 2.05, -.56))], at((0, 1, -2)), L('#a9d6dc'), 'cloth')
+    hill = lambda c, w, h, y: [(c + math.cos(a) * w, y + math.sin(a) * h) for a in [i / 12 * math.pi for i in range(13)]]
+    for c, w, h, y, col, z in ((-.35, .55, .42, .5, '#7fb98a', -.557), (.42, .48, .55, .5, '#6cab79', -.555)):  # painted hills
+        face([at((x, v, z)) for x, v in hill(c, w, h, y)], at((0, 1, -2)), L(col), 'cloth')
+    for x, y, r in ((-.52, 1.62, .13), (-.38, 1.66, .16), (-.22, 1.61, .11), (.5, 1.78, .1), (.62, 1.8, .13), (.74, 1.77, .09)):
+        disc(at, x, y, -.57, -.552 + r * .02, r, CREAM[0], 'cloth')
+    box(0, .34, -.55, 1.84, .4, .03, WOODS[3], 'cloth', at, .01)
+    for s in (-1, 1):
+        for i in range(3):  # low sides, open above
+            box(s * .95, .42, -.5 + i * .19, .06, .6, .18, tone(PLANK[(i * 2 + 1) % 4], .06), 'cloth', at, .012)
+        box(s * .95, .74, -.28, .1, .05, .64, WOODS[1], 'cloth', at, .015)
+        for z in (-.56, .56):
+            box(s * .95, 1.12, z, .11, 1.98, .11, WOODS[1], 'cloth', at, .02)
+            box(s * .95, .2, z, .17, .16, .17, OLD[2], 'stone', at, .03)
+        rod(at((s * .95, 1.72, .56)), at((s * .66, 2.03, .56)), .035, WOODS[3], 'cloth')
+        box(s * .95, 2.08, 0, .13, .11, 1.36, WOODS[1], 'cloth', at, .02)
+    box(0, 2.08, .56, 2.02, .11, .13, WOODS[1], 'cloth', at, .02)
+    # gable
+    for z0, z1, k, col, kind in ((.5, .58, 1.0, WOODS[1], 'cloth'), (.5, .592, .86, CREAM[0], 'cloth'), (-.62, -.55, 1.0, PLANK[1], 'cloth')):
+        c = 2.12 + (1 - k) * .28
+        loft([[(-1.04 * k, c, z), (1.04 * k, c, z), (0, c + .78 * k, z)] for z in (z0, z1)], col, kind, at)
+    # paw
+    pw = lambda x, y, r, sq=1.0: loft([[(x + math.sin(i / 12 * TAU) * r, y + math.cos(i / 12 * TAU) * r * sq, z) for i in range(12)] for z in (.585, .615)], ROSE, 'cloth', at)
+    pw(0, 2.585, .085, .85)
+    for x, y in ((-.112, 2.655), (-.042, 2.715), (.042, 2.715), (.112, 2.655)):
+        pw(x, y, .034, 1.25)
+    # shingles, row over row down each side
+    rows, slope = 7, math.atan2(.78, 1.04)
+    for s in (-1, 1):
+        for r in range(rows):
+            t = r / rows
+            for i in range(8 + r % 2):
+                w = 1.56 / 8
+                z = -.76 + w * (i + (0 if r % 2 else .5))
+                a, b = max(-.76, z - w / 2 + .006), min(.8, z + w / 2 - .006)
+                if b - a < .04:
+                    continue
+                col = tone(L(('#2f7f78', '#38918a', '#2a716d', '#419d92')[rng.randrange(4)]), .08)
+                q = lambda u, up, z: (s * (u * math.cos(slope) - up * -math.sin(slope)), 2.95 - u * math.sin(slope) + up * math.cos(slope), z)
+                u0, u1 = t * 1.42 - .02, (t + 1 / rows) * 1.42 + .05
+                loft([[q(u0, .0, z), q(u1, .03, z), q(u1, .066, z), q(u0, .03, z)] for z in (a, b)], col, 'stone', at)
+        for z in (-.74, .78):  # barge boards
+            loft([[q(u, h, zz) for u, h in ((-.02, -.1), (1.45, -.1), (1.45, .045), (-.02, .045))] for zz in (z - .03, z + .03)], CREAM[0], 'cloth', at)
+    rod(at((0, 3.0, -.8)), at((0, 3.0, .84)), .05, BRASS, n=8)
+    for z in (-.8, .84):
+        ball(at, 0, 3.0, z, .075, BRASS_HI)
+    # a chimney in one side, a birdhouse look about it
+    box(.55, 2.82, -.3, .2, .5, .2, OLD[3], 'stone', at, .02)
+    box(.55, 3.07, -.3, .27, .06, .27, OLD[0], 'stone', at, .02)
+    # the sign's board, js/pets.js letters it
+    box(0, 2.1, .67, 1.66, .4, .08, BRASS, 'metal', at, .02)
+    box(0, 2.1, .69, 1.6, .34, .08, ENAMEL[2], 'metal', at, .02)
+    # lanterns at the corners
+    for s in (-1, 1):
+        rod(at((s * .95, 1.86, .6)), at((s * .95, 1.86, .82)), .016, IRON, n=5)
+        lantern(at, s * .95, 1.58, .8, .75)
+    turned(8, [(1.96, .07), (2.03, .05)], (1, 1, 1), 'lantern', at=lambda p: at((p[0], p[1], p[2] + .1)))
+    # fence, open in the middle
+    for s in (-1, 1):
+        for y in (.24, .4):
+            box(s * .62, y, .63, .56, .035, .025, CREAM[1], 'cloth', at, .006)
+        for i in range(5):
+            x = s * (.4 + i * .112)
+            loft([[(x - .036, .12, z), (x + .036, .12, z), (x + .036, .46, z), (x, .52, z), (x - .036, .46, z)] for z in (.635, .665)], tone(CREAM[0], .04), 'cloth', at)
+    # Noodle's tub, on the viewer's left
+    o = lambda p: at((p[0] + .6, p[1], p[2] + .0))
+    for i in range(14):
+        a = i / 14 * TAU
+        w = lambda r, y, a=a: [(math.sin(a + d) * r, y, math.cos(a + d) * r) for d in (-.2, .2)]
+        P = w(.27, .14) + w(.325, .66)[::-1]
+        Q = [(x * .9, y, z * .9) for x, y, z in P]
+        loft([P, Q], tone(PLANK[i % 4], .07), 'cloth', o)
+    for y, r in ((.27, .292), (.56, .322)):
+        turned(18, [(y - .022, r), (y + .022, r + .004)], BRASS, 'metal', o, (False, False))
+    turned(16, [(.55, .29), (.6, .29)], WATER, 'metal', o)
+    for x, z, s in ((-.17, .17, .07), (.2, .12, .055)):
+        turned(7, [(.602, s), (.608, s)], LEAF[1], 'cloth', lambda p, x=x, z=z: o((p[0] + x, p[1], p[2] + z)))
+    flower(*o((-.17, .625, .17)), .05, BLOSSOM[0])
+    # Pip's stump
+    o = lambda p: at((p[0], p[1], p[2] - .08))
+    turned(11, [(.13, .33), (.2, .27), (.34, .235), (.66, .24), (.7, .23)], BARK[0], 'stone', o)
+    for r, y, col in ((.215, .703, '#d9b27c'), (.15, .706, '#c59a63'), (.09, .709, '#d9b27c')):
+        turned(14, [(y - .004, r), (y, r)], L(col), 'cloth', o)
+    for a in (.5, 2.2, 4.0, 5.4):
+        turned(6, [(.12, .09), (.24, .03)], BARK[1], 'stone', lambda p, a=a: o((p[0] + math.sin(a) * .29, p[1], p[2] + math.cos(a) * .29)))
+    for x, h in ((.2, .1), (.27, .07)):  # mushrooms
+        turned(6, [(.14, .018), (.14 + h, .015)], CREAM[0], 'cloth', lambda p, x=x: o((p[0] + x, p[1], p[2] + .3)))
+        turned(8, [(.13 + h, .055), (.16 + h, .045), (.185 + h, .015)], CORAL, 'cloth', lambda p, x=x: o((p[0] + x, p[1], p[2] + .3)))
+    # Nyan's cushion on a drum
+    o = lambda p: at((p[0] - .6, p[1], p[2]))
+    turned(16, [(.14, .29), (.5, .29)], PLUM, 'cloth', o)
+    for y in (.17, .47):
+        turned(16, [(y - .02, .3), (y + .02, .3)], BRASS_HI, 'metal', o)
+    for i in range(8):
+        a = i / 8 * TAU
+        disc(lambda p, a=a: At(*o((math.sin(a) * .286, .32, math.cos(a) * .286)), at_yaw(at) + a)(p), 0, 0, 0, .012, .05, GOLD, n=5)
+    turned(16, [(.5, .26), (.53, .33), (.58, .345), (.62, .32), (.635, .22)], L('#e99bb4'), 'cloth', o)
+    turned(16, [(.565, .352), (.585, .352)], GOLD, 'cloth', o)
+    # what they eat and play with
+    for x, col in ((-.22, L('#3f8b8d')), (.2, ROSE)):
+        b = lambda p, x=x: at((p[0] + x, p[1], p[2] + .46))
+        turned(12, [(.14, .105), (.2, .085), (.2, .07), (.18, .06)], col, 'metal', b)
+        turned(8, [(.178, .066), (.2, .04)], L('#8a5a36'), 'cloth', b)
+    ball(at, 0, .205, .56, .062, L('#e3b23f'), 'cloth', 10)
+    box(0, 1.27, -.5, .56, .03, .14, WOODS[3], 'cloth', at, .008)
+    for x, h, col in ((-.2, .16, L('#cf6f5c')), (-.07, .2, L('#5b9a8b')), (.07, .14, GOLD), (.2, .18, PLUM)):
+        b = lambda p, x=x: at((p[0] + x, p[1], p[2] - .5))
+        turned(10, [(1.285, .05), (1.285 + h, .05)], col, 'cloth', b)
+        turned(10, [(1.285 + h, .055), (1.31 + h, .055)], BRASS_HI, 'metal', b)
+    # green, at the feet and up one post
+    for x, z in ((-.9, .75), (.9, .75), (.98, -.1)):
+        p = at((x, .02, z))
+        bush(*p, .6)
+    way = tuple(a - b for a, b in zip(at((0, 0, 1)), at((0, 0, 0))))
+    ivy(*at((.95, 1.5, .615)), (way[0], way[2]), 1.1)
+
+
+def at_yaw(at):
+    a, b = at((0, 0, 0)), at((0, 0, 1))
+    return math.atan2(b[0] - a[0], b[2] - a[2])
+
+
 def main_island():
     """An open round deck: a band of colour from the middle to each portal, and everything else at the edge."""
     tiles = [L(h) for h in ('#c9cfc4', '#c2c8bd', '#d0d5cb', '#bcc3b9')]
@@ -743,8 +1007,8 @@ def main_island():
                 p = o((rng.uniform(-w / 2, w / 2) * .8, .16, rng.uniform(-.1, .1)))
                 bush(*p, rng.uniform(.55, .8))
             solid(x, z, .3, .3, .3)
-    # four lamps
-    for deg in (106, 254, 322, 38):
+    # four lamps; the first stands between the two shops
+    for deg in (90, 254, 322, 38):
         x, z, a = rim(deg, 6.85)
         o = At(x, 0, z, a)
         turned(10, [(0, .2), (.08, .19), (.14, .09), (.4, .06), (2.05, .045)], ENAMEL[0], 'metal', o)
@@ -772,6 +1036,8 @@ def main_island():
     box(0, 1.12, 0, 2.52, 1.42, .18, BRASS, 'metal', o, .04)
     box(0, 1.12, 0, 2.42, 1.32, .22, ENAMEL[0], 'metal', o, .03)
     solid(0, 6.75, 1.28, .22, 1.85)
+    for shop, z in ((shop_dress, 1.5), (shop_pets, -1.3)):
+        shop(At(6.1, 0, z, -math.pi / 2))
     return underneath([L('#8fa08f'), L('#7d8f80')], ROCK, 'Island cloud', ISLAND / LANDING)
 
 
@@ -797,8 +1063,9 @@ else:
     clouds = [out((s * 1.35, .0, q)) for s in (-1, 1) for q in (-.3, .35)]
 
 label = f'Gateway {WHICH}'
+back = lambda x, y, z: WHICH == 'island' and 6.6 < x < 6.7 and y > .5 and abs(z) < 2.5  # the shops' painted walls, light all the way in
 flush = {'main': 0, 'island': 5.6}.get(WHICH, 2.7)  # how far out the floor is only pattern
-assemble(label, lambda x, y, z: abs(y) < .04 and math.hypot(x, z) < flush)
+assemble(label, lambda x, y, z: abs(y) < .04 and math.hypot(x, z) < flush or back(x, y, z))
 for theme, at in ats:
     bank(f'Cloud bank {theme}', at)
 if under:
@@ -813,7 +1080,7 @@ if 'preview' in sys.argv:
     for o in bpy.context.scene.objects:
         o.hide_render = o.name.startswith('Cloud bank')
     if WHICH == 'island':
-        pictures(stem, {stem: ((0, 8.5, 13), (0, 0, -.5), 30), f'{stem}-in': ((0, 2.6, 5.4), (0, .9, -3), 24)}, keep=(stem,))
+        pictures(stem, {stem: ((0, 8.5, 13), (0, 0, -.5), 30), f'{stem}-in': ((0, 2.6, 5.4), (0, .9, -3), 24), 'shop-dress': ((1.2, 1.9, 1.9), (6.1, 1.5, 1.5), 34), 'shop-pets': ((1.2, 1.9, -1.7), (6.1, 1.55, -1.3), 34)}, keep=(stem,))
     elif WHICH == 'main':
         views = {}
         for theme, at in ats:

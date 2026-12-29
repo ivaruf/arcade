@@ -100,6 +100,32 @@ export function enamel(ctx, w, h, tint) {
   }
 }
 
+/** The lettered face of a shop on the main island; the board it sits on is in main-island.glb (gateways.py). */
+export function shopSign(parent, key, width, height, y, z, tint) {
+  const scene = parent.getScene();
+  const W = 1024, H = Math.round(1024 * height / width);
+  const texture = new BABYLON.DynamicTexture(`Shop ${key}`, { width: W, height: H }, scene, true);
+  texture.anisotropicFilteringLevel = 8;
+  const draw = () => {
+    const c = texture.getContext();
+    enamel(c, W, H, tint);
+    c.fillStyle = '#fff1d2';
+    lettering(c, t(key), W / 2, H * .55, W * .84, H * .58, 750);
+    texture.update();
+  };
+  draw();
+  redraws.push(draw);
+  const ink = new BABYLON.StandardMaterial(`Shop ink ${key}`, scene);
+  ink.disableLighting = true;
+  ink.emissiveTexture = texture;
+  ink.emissiveColor = ink.diffuseColor = ink.specularColor = BABYLON.Color3.Black();
+  const face = BABYLON.MeshBuilder.CreatePlane(`Shop face ${key}`, { width, height }, scene);
+  face.parent = parent; face.position.set(0, y, z); face.rotation.y = Math.PI;
+  face.material = ink; face.isPickable = false;
+  for (const layer of scene.effectLayers || []) layer.addExcludedMesh?.(face);
+  return face;
+}
+
 function drawBeacon(ctx, w, h, titles, subtitle, modes, tint) {
   enamel(ctx, w, h, tint);
   ctx.fillStyle = '#c3b291';
