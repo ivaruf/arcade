@@ -103,7 +103,8 @@ const STRINGS = {
 
     // ---- the welcome card
     'title.blurb': 'Hver maskin står på sin egen sky. Hopp to ganger for å ri på skyen, og fly dit du vil.',
-    'play': 'Spill',
+    'enter': 'Gå inn i arkaden',
+    'together.note': 'Flerspiller kobler deg rett til andre spillere, og de kan se IP-adressen din.',
     'lang': 'Språk',
     'lang.group': 'Språk / Language',
     'welcome.skip': 'Gå rett inn neste gang',
@@ -142,6 +143,14 @@ const STRINGS = {
 
     // ---- HUD and the corner
     'hud.count': (n) => `${n} ${plural(n, 'maskin', 'maskiner')} i lufta`,
+    'folk.knocking': 'ser etter andre …',
+    'folk.alone': 'fant ikke de andre, prøver igjen',
+    'folk.in': (n) => (n ? `du og ${n} ${plural(n, 'annen gopher', 'andre gophere')}` : 'ingen andre her akkurat nå'),
+
+    // ---- who you are to the others
+    'name': 'Navn',
+    'name.roll': 'Et annet navn',
+    'together.label': 'Flerspiller',
     'menu': 'Meny',
     'menu.title': 'Meny (Esc)',
     'mute': 'Slå av lyden',
@@ -254,7 +263,7 @@ const STRINGS = {
     'parents.p3':
       'Jeg håper det kan bli et sted å dele: finn et spill sammen, hei på hverandre, og la barna finne sine egne favoritter og sitt eget tempo. Her er det plass til å vandre, tulle eller bare sitte i skyene en stund.',
     'parents.p4':
-      'Noen av spillene kan spilles sammen over internett, og de kjører i nettleseren på nettbrett, telefoner og datamaskiner, så en venn, et søskenbarn eller en besteforelder kan være med fra det de allerede har i hendene. Én spiller deler en romkode, de andre trykker den inn, og det er alt: ingenting å installere, ingen å registrere.',
+      'Noen av spillene kan spilles sammen over internett, og de kjører i nettleseren på nettbrett, telefoner og datamaskiner, så en venn, et søskenbarn eller en besteforelder kan være med fra det de allerede har i hendene. Én spiller deler en romkode, de andre trykker den inn, og det er alt: ingenting å installere, ingen å registrere. I selve arkaden er flerspiller slått på fra starten av. Da kan alle som er inne, se gopheren til barnet ditt, navnet den har og hva den har på seg, og enhetene kobler seg rett til hverandre, så de kan se hverandres IP-adresse. Navnet er tilfeldig til noen endrer det i menyen, og det finnes ingen chat. Slår dere av flerspiller på startskjermen, sendes ingenting av dette.',
     'parents.p5':
       'Jeg kommer ikke til å selge dataene dine. Jeg vil ikke engang ha dem. Det finnes ingen analyse her og ingen sporing av noe slag, og ingenting blir stille samlet inn mens barnet ditt spiller. Det arkaden husker, er lite, og det blir værende på enheten du spiller på: om lyden er på, hvor skarp du vil ha himmelen. Hvis kontoer og lagret fremgang kommer en dag, er det der de blir lagret også. Og hvis noe forlater enheten, som et brev barnet ditt velger å legge i arkadens postkasse, inneholder det det de skrev, hvilket spill det handlet om, og et tilfeldig navn arkaden har gitt denne nettleseren — noe sånt som gc-7f3q-k2m9. Det navnet er hvordan svaret mitt finner veien tilbake til riktig postkasse, og det betyr at jeg kan se at to brev kom fra samme sted, som er det som gjør en samtale mulig i det hele tatt. Det er også alt jeg noen gang vet: ikke noe ekte navn, ingen konto, ingen e-post, ingenting om hvem eller hvor du er. Det hører til en nettleser og ikke til en person, og tømmer du nettleserens data, er det borte for godt. Selskapet som bringer posten for meg, Forminit, oppbevarer brevene på servere i Irland og noterer, som alle postvesen, hvilken internettadresse de kom fra. Jeg bruker den aldri til noe, og jeg sletter brevene når jeg har svart på dem.',
     'parents.p6':
@@ -402,7 +411,8 @@ const STRINGS = {
     'boot.failed': (why) => `The arcade did not open: ${why}`,
 
     'title.blurb': 'Every machine is on its own cloud. Jump twice to ride the cloud, and fly to whichever one you fancy.',
-    'play': 'Play',
+    'enter': 'Enter Arcade',
+    'together.note': 'Multiplayer connects you directly to other players, who may see your IP address.',
     'lang': 'Language',
     'lang.group': 'Language / Språk',
     'welcome.skip': 'Go straight in next time',
@@ -439,6 +449,13 @@ const STRINGS = {
     'install.close': 'Not now — playing here is fine',
 
     'hud.count': (n) => `${n} ${plural(n, 'machine', 'machines')} in the sky`,
+    'folk.knocking': 'looking for others…',
+    'folk.alone': 'could not find the others, trying again',
+    'folk.in': (n) => (n ? `you and ${n} other ${plural(n, 'gopher', 'gophers')}` : 'nobody else here right now'),
+
+    'name': 'Name',
+    'name.roll': 'Another name',
+    'together.label': 'Multiplayer',
     'menu': 'Menu',
     'menu.title': 'Menu (Esc)',
     'mute': 'Mute',
@@ -544,7 +561,7 @@ const STRINGS = {
     'parents.p3':
       'I hope it can be a place to share: discover a game together, cheer each other on, and let children find their own favourites and their own pace. There’s room to wander, be silly, or just sit in the clouds for a while.',
     'parents.p4':
-      'Some of the games play together over the internet, and they run in a browser on tablets, phones and computers alike, so a friend, a cousin or a grandparent can join from whatever they already have in their hands. One player shares a room code, the others enter it, and that is the whole setup: nothing to install, nobody to sign up.',
+      'Some of the games play together over the internet, and they run in a browser on tablets, phones and computers alike, so a friend, a cousin or a grandparent can join from whatever they already have in their hands. One player shares a room code, the others enter it, and that is the whole setup: nothing to install, nobody to sign up. In the arcade itself, multiplayer is on from the start. Everyone inside can then see your child’s gopher, its name and what it is wearing, and the devices connect straight to each other, so they can see each other’s IP address. The name is a random one until somebody changes it in the menu, and there is no chat. Turn multiplayer off on the start screen and none of this is sent.',
     'parents.p5':
       'I won’t sell your data. I don’t even want it. There is no analytics here and no tracking of any kind, and nothing is quietly gathered up while your child plays. What the arcade remembers is small, and it stays on the device you are playing on: whether the sound is on, how sharp you like the sky. If accounts and saved progress arrive one day, that is where they will be saved too. And if something leaves the device, like a letter your child chooses to post in the arcade’s mailbox, it carries what they wrote, which game it was about, and a random name the arcade gave this browser — something like gc-7f3q-k2m9. That name is how my answer finds its way back to the right mailbox, and it does mean I can tell that two letters came from the same one, which is what makes a conversation possible at all. It is also all I ever know: no real name, no account, no email, nothing about who or where you are. It belongs to a browser rather than to a person, and clearing that browser’s data ends it for good. The company that carries the post for me, Forminit, keeps the letters on servers in Ireland and, like any postal service, notes the internet address they came from. I never use it for anything, and I delete letters once I have answered them.',
     'parents.p6':

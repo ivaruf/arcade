@@ -254,12 +254,11 @@ kbd {
 
 .pause .neon { margin-top: 22px; }
 
-/* Sky detail and Stats: peers, so one grid, equal columns, and the pair keeps
+/* With others and Stats: peers, so one grid, equal columns, and the pair keeps
    the single button's margin so the column's rhythm does not change. */
-/* One switch since the graphics one went (2026-11-29), so one full column. */
 .pause-pair {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 10px;
 }
@@ -340,6 +339,99 @@ kbd {
 }
 .lang-btn .flag[viewBox="0 0 22 16"] { width: 19px; }
 .lang-btn .flag[viewBox="0 0 60 30"] { width: 28px; }
+
+/* With others or alone, and the one line that has to be read before going in. */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.switch:hover { border-color: rgba(255, 255, 255, .24); }
+.switch:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .45);
+  transition: background-color .2s ease, border-color .2s ease;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #8e9aa8;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.switch[aria-checked="true"] .switch-track { border-color: var(--mint); background: rgba(18, 217, 184, .4); box-shadow: 0 0 14px rgba(18, 217, 184, .35); }
+.switch[aria-checked="true"] .switch-track::after { transform: translateX(20px); background: #eafff9; }
+.others-note { margin: 8px 2px 12px; font-size: 12.5px; line-height: 1.45; text-align: left; color: #b4bfca; }
+
+/* The gopher's name, in the menu. Same
+   gutter as the language row, so the two captions and controls line up. */
+.name-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.name-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .3);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* smaller, and iOS zooms the page when it is tapped */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.name-die {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  align-self: stretch;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  color: var(--ivory);
+  cursor: pointer;
+}
+.name-die svg { width: 22px; height: 22px; }
+.name-die:hover { border-color: rgba(18, 217, 184, .5); color: #d9fff7; }
+.name-field:focus-visible, .name-die:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* Names over the other gophers: under every panel and the HUD, over the sky. */
+.folk { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
+.folk-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(6, 9, 16, .55);
+  color: #eafff9;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
 
 /* On the welcome card it sits under the way in, with the same breathing room
    the offer row below it has. */
@@ -655,6 +747,22 @@ kbd {
   letter-spacing: .18em;
   color: rgba(142, 154, 168, .8);
 }
+
+/* Who else is here: the one line up here that changes, so it has to be read
+   against a bright sky, and gets the smoked glass the plates have. */
+.hud-folk {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 9, 16, .6);
+  color: #8ff5e2;
+  font-size: 11.5px;
+  letter-spacing: .06em;
+}
+
+/* On a phone the menu reaches up under it. */
+body:has(#pause:not([hidden])) .hud-folk { visibility: hidden; }
 
 /* ---------- the corner: menu, mute, fullscreen ----------
    Three plates of one recipe, because they are one group and a player reads a
@@ -1111,20 +1219,22 @@ kbd {
     width: min(760px, calc(100vw - 32px));
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto auto 1fr;
     grid-template-areas:
       "sign   sign"
-      "resume pair"
+      "resume name"
+      "board  pair"
       "board  install"
       "board  welcome"
       "board  lang";
-    gap: 8px 14px;
+    gap: 6px 14px;
     align-content: start;
   }
   .pause > .sign { grid-area: sign; }
   .pause > #resume { grid-area: resume; margin: 0; }
   .pause > .board { grid-area: board; margin: 0; }
   .pause > .pause-pair { grid-area: pair; margin: 0; }
+  .pause > .name-row { grid-area: name; margin: 0; }
   .pause > #install-pause { grid-area: install; margin: 0; }
   .pause > #welcome { grid-area: welcome; margin: 0; }
   .pause > .lang-row { grid-area: lang; margin: 0; align-self: end; }
@@ -1482,11 +1592,13 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "sign  walk"
-      "sub   lang"
+      "sign  with"
+      "sub   note"
+      "blurb walk"
+      "blurb lang"
       "blurb offer"
       "blurb skip";
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto auto 1fr;
     column-gap: 26px;
     row-gap: 8px;
     align-items: center;
@@ -1495,6 +1607,8 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
   .title > .sub { grid-area: sub; margin: 0; align-self: start; }
   .title > .blurb { grid-area: blurb; margin: 4px 0 0; align-self: start; font-size: 14px; }
   .title > #walk-in { grid-area: walk; margin: 0; }
+  .title > .switch { grid-area: with; }
+  .title > .others-note { grid-area: note; margin: 0; font-size: 12px; }
   .title > .lang-row { grid-area: lang; margin: 0; }
   .title > .offer { grid-area: offer; margin: 0; }
   .title > .skip-next { grid-area: skip; margin: 0 auto; align-self: start; }

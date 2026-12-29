@@ -457,6 +457,26 @@ Three routes, in descending order of certainty:
 older than `exit.js` — the shell and the games are cached by separate workers,
 so an old launcher framing a new game is a real state during a rollout.
 
+## Going in with others
+
+A switch on the welcome card, on by default: everybody who is inside sees each other's gophers, names and hats run
+about. There is no host, no vote and no limit on how many. Each device holds a connection to about eight neighbours
+(four on a potato) and hears of the rest through them; `js/crowd.js` explains how, `js/meet.js` makes the connections,
+`js/folk.js` draws everybody with one gopher's worth of draw calls. With the switch off, nothing is sent.
+
+Connections are direct, so neighbours can see each other's IP address, and the card says so above the button. The
+hub's relay is used only where no direct way exists. The matchmaker, `tools/match/worker.js`, only introduces people.
+**It is not deployed**, so on the live site everybody would be alone.
+
+To try it here, beside the usual server on 7777:
+
+```sh
+node tools/match/local.mjs          # our own matchmaker; add "8795 <address>" to reach it from a phone
+node tools/check-crowd.mjs          # simulated crowds of 2 to 100, and the matchmaker's rules
+```
+
+`tools/match/gophers.html?n=5` is a page of make-believe visitors, all named TEST.
+
 ## Controls
 
 | Input | On a cloud | In the air |

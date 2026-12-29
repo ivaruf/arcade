@@ -244,3 +244,10 @@ next island:
   cover lifts after load (launcher.js header).
 - The fox race's roof is still a third alpha-blended material: it is the point
   of the roof. Owner's call.
+
+## Other people's gophers (2026-12-29)
+
+`js/folk.js` folds the gopher into eight moulds, one per joint, painted by vertex, and draws everybody as instances of
+them; hats likewise, one mould per item. Measured in headless Chrome on the welcome cloud, lighter tier: 526 draw calls
+alone, 619 with 20 test gophers, 645 with 12 in another run (what is in view varies). Drawn at once: 24 on full,
+12 on lighter, 4 on potato. No real device measured yet.

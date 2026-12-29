@@ -1,6 +1,6 @@
 // First, so <html lang> and the static page are in the right language before
 // any other module paints a word (js/i18n.js says why Norwegian is the default).
-import { t, bindLangButtons } from './i18n.js';
+import { t, getLang, bindLangButtons } from './i18n.js';
 import { createParentsSign } from './parents.js';
 import { seatNear } from './seating.js';
 import { createPets } from './pets.js';
@@ -47,6 +47,9 @@ import * as sfx from './audio.js';
 import { createLauncher, hashSlug, pushSlug, dropSlug } from './launcher.js';
 import { setupScreen, registerWorker } from './screen.js';
 import * as quality from './quality.js';
+import { createMeeting } from './meet.js';
+import { createFolk, drawn } from './folk.js';
+import { clean, roll, savedName, saveName } from './names.js';
 
 // ---------------------------------------------------------------------------
 // Tuning. A gopher is about 0.8 m tall, so these are small numbers on purpose:
@@ -136,6 +139,7 @@ const ui = {
   walkIn: $('walk-in'),
   hud: $('hud'),
   hudCount: $('hud-count'),
+  hudFolk: $('hud-folk'),
   hudRoom: $('hud-room'),
   prompt: $('prompt'),
   promptTitle: $('prompt-title'),
@@ -375,6 +379,20 @@ const state = {
 };
 
 let phase = 'boot';
+
+/** What the others are told about this gopher, and how it is found and drawn among them. */
+const look = { name: '', worn: [] };
+const meeting = createMeeting({
+  me: () => {
+    const p = gopher.pivot.position;
+    return { x: p.x, y: p.y, z: p.z, yaw: gopher.pivot.rotation.y, fly: state.mode === 'fly', ground: state.grounded, sit: state.seated, busy: phase === 'playing' };
+  },
+  look,
+  cap: drawn() < 8 ? 4 : 8,
+  want: drawn(),
+  onChange: () => paintTogether(),
+});
+let folk = null;
 let time = 0;
 let settleUntil = 0;
 
@@ -550,6 +568,7 @@ async function boot() {
     easeCamera(CAMERA.beta, CAMERA.radius, 1.8, Math.PI / 2);
     if (input.IS_TOUCH) ui.touch.hidden = false;
     armSound();
+    if (togetherSaved() === 'on') goTogether();
   }
 }
 
@@ -1264,6 +1283,14 @@ function paintCount() {
   ui.hudCount.textContent = t('hud.count', cabinets.filter((c) => c.game).length);
 }
 
+/** Who else is here, under it. Only while with others: alone, there is nothing to say. */
+function paintFolk() {
+  const on = meeting.status !== 'off';
+  ui.hudFolk.hidden = !on;
+  const words = on ? t(`folk.${meeting.status}`, meeting.crowd?.folk.size ?? 0) : '';
+  if (ui.hudFolk.textContent !== words) ui.hudFolk.textContent = words;
+}
+
 /**
  * The sky, applied once. The building damped a lighting preset per room; up
  * here there is one set of weather and the platforms differ by their own
@@ -1353,6 +1380,7 @@ function render() {
     animateCabinets(cabinets, near, time);
     animateWorld(dt);
     rockets?.animate(dt);
+    folk?.animate(meeting.crowd, time, dt, phase === 'floor');
     if (phase === 'floor') pets?.animate(dt, time, gopher?.pivot.position, state, groundAt, blockers);
     // Inside a game the sky is not drawn at all; anywhere else, the shadow
     // map goes where the gopher is, nudged toward what the camera faces.
@@ -1423,7 +1451,81 @@ ui.skipWelcome.addEventListener('click', () => {
   sfx.click();
 });
 
+// ---------------------------------------------------------------------------
+// With others (js/meet.js, js/crowd.js, js/folk.js)
+//
+// A switch on the welcome card, on until somebody turns it off, and the same
+// one in the menu. Nothing is sent before the way in is pressed. Somebody who
+// has waved the card away never sees the notice above it, so they are with
+// others only if they have gone in that way before; a #play= link is a link to
+// a machine and brings nobody. Pausing pauses only you.
+// ---------------------------------------------------------------------------
+const TOGETHER_KEY = 'arcade.together.v1';
+function togetherSaved() {
+  try { return localStorage.getItem(TOGETHER_KEY); } catch { return null; }
+}
+function rememberTogether(on) {
+  try { localStorage.setItem(TOGETHER_KEY, on ? 'on' : 'off'); } catch { /* on again next time */ }
+}
+
+const wornNow = () => Object.entries(gopher.getAccessories()).filter(([, on]) => on).map(([id]) => id);
+
+/** Load what draws the others, once, and knock. Failing to draw them must not cost anybody the arcade. */
+let folkLoading = null;
+function goTogether() {
+  look.worn = wornNow();
+  folkLoading ??= createFolk(scene, quality.settings().shadows ? shadows : null, $('folk')).then((made) => { folk = made; quality.shade(scene); });
+  folkLoading.catch((err) => { console.warn('[cloudnine] the others cannot be drawn', err); folkLoading = null; });
+  meeting.join();
+}
+function setTogether(on) {
+  rememberTogether(on);
+  if (on) goTogether(); else meeting.leave();
+  paintTogether();
+}
+function paintTogether() {
+  paintToggle($('together'), 'together.label', meeting.status !== 'off');
+  paintFolk();
+}
+setInterval(paintFolk, 1000);
+
+/** The switch on the card only says what the way in will do. */
+const others = $('with-others');
+function paintOthers(on) {
+  others.setAttribute('aria-checked', String(on));
+  // Kept in place when it is off, so the button under it does not jump.
+  $('others-note').style.visibility = on ? '' : 'hidden';
+}
+paintOthers(togetherSaved() !== 'off');
+others.addEventListener('click', () => {
+  paintOthers(others.getAttribute('aria-checked') !== 'true');
+  sfx.unlock();
+  sfx.click();
+});
+$('together').addEventListener('click', () => {
+  sfx.click();
+  setTogether(meeting.status === 'off');
+});
+
+/** What the others call you: rolled the first time, kept here. An empty field is not a name, so the last one comes back. */
+const nameField = $('my-name');
+function setName(name) {
+  look.name = clean(name) || look.name;
+  saveName(look.name);
+  meeting.crowd?.relook({ name: look.name });
+  nameField.value = look.name;
+}
+setName(savedName() || roll(getLang()));
+nameField.addEventListener('change', () => setName(nameField.value));
+nameField.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameField.blur(); });
+$('my-name-roll').addEventListener('click', () => { setName(roll(getLang(), nameField.value)); sfx.click(); });
+
 ui.walkIn.addEventListener('click', () => {
+  setTogether(others.getAttribute('aria-checked') === 'true');
+  walkIn();
+});
+
+function walkIn() {
   sfx.unlock();
   sfx.click();
   enterFloor();
@@ -1432,7 +1534,7 @@ ui.walkIn.addEventListener('click', () => {
   // behind the gopher and looking into the room, or "forward" is sideways.
   easeCamera(CAMERA.beta, CAMERA.radius, 1.8, Math.PI / 2);
   if (input.IS_TOUCH) ui.touch.hidden = false;
-});
+}
 
 ui.resume.addEventListener('click', unpause);
 
@@ -1590,6 +1692,7 @@ document.addEventListener('arcade:lang', () => {
   paintPlatform();
   paintCount();
   paintOutfit();
+  paintTogether();
 });
 
 // The hash is the source of truth, so back / Escape / the pill all agree.
@@ -1763,6 +1866,7 @@ function openCustomization() {
   });
 }
 function closeCustomization() {
+  meeting.crowd?.relook({ worn: wornNow() });
   if (phase !== 'customizing') return;
   outfitDialog.close(); input.clear(); phase = 'floor';
   document.body.classList.remove('dressing-room');

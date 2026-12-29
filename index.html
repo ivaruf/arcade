@@ -52,7 +52,15 @@
   <p class="sign">GOPHER CLOUD</p>
   <p class="sub">A R C A D E</p>
   <p class="blurb" data-i18n="title.blurb">Hver maskin står på sin egen sky. Hopp to ganger for å ri på skyen, og fly dit du vil.</p>
-  <button id="walk-in" class="neon" type="button" data-i18n="play">Spill</button>
+  <!-- One way in. The switch says whether the others are there too, and it is on
+       unless the player has turned it off. Nothing is sent anywhere until the
+       button is pressed (js/meet.js), which is why the notice stands above it. -->
+  <button id="with-others" class="switch" type="button" role="switch" aria-checked="true" aria-describedby="others-note">
+    <span data-i18n="together.label">Flerspiller</span>
+    <span class="switch-track" aria-hidden="true"></span>
+  </button>
+  <p id="others-note" class="others-note" data-i18n="together.note">Flerspiller kobler deg rett til andre spillere, og de kan se IP-adressen din.</p>
+  <button id="walk-in" class="neon" type="button" data-i18n="enter">Gå inn i arkaden</button>
   <!-- THE LANGUAGE, before anyone has played (hub §2, "Two languages"): the
        player who needs it most is the stranger who cannot read the Norwegian
        the arcade opened in, so it sits right under the way in rather than
@@ -136,12 +144,16 @@
   </p>
 </div>
 
+<!-- The names over the other gophers; js/folk.js fills and moves them. -->
+<div id="folk" class="folk" aria-hidden="true"></div>
+
 <!-- Floor HUD. Deliberately thin: the room is the interface. -->
 <div id="hud" class="hud" hidden>
   <div class="hud-room">
     <span class="hud-name">GOPHER CLOUD</span>
     <span id="hud-room" class="hud-where">Velkomstskyen</span>
     <span id="hud-count" class="hud-count"></span>
+    <span id="hud-folk" class="hud-count hud-folk" role="status" hidden></span>
   </div>
   <!-- ===================== THE CORNER =====================
        Menu, mute, fullscreen, reading left to right, so fullscreen is the plate
@@ -225,7 +237,7 @@
       <p data-i18n="parents.p1">Jeg er utvikler og far til to gutter, og jeg laget Gopher Cloud Arcade for at det skulle føles som spillene jeg vokste opp med: du slår det på, du spiller, og ingenting står i veien.</p>
       <p data-i18n="parents.p2">Derfor finnes det ingen reklame og ingen varsler her. Ingenting maser på barnet ditt om å komme tilbake: ingen daglige rekker å holde ved like, ingen nedtellinger, ingen belønning for å møte opp. Det finnes ingen kontoer og ingenting å melde seg på, og alle spillene er gratis for alle.</p>
       <p data-i18n="parents.p3">Jeg håper det kan bli et sted å dele: finn et spill sammen, hei på hverandre, og la barna finne sine egne favoritter og sitt eget tempo. Her er det plass til å vandre, tulle eller bare sitte i skyene en stund.</p>
-      <p data-i18n="parents.p4">Noen av spillene kan spilles sammen over internett, og de kjører i nettleseren på nettbrett, telefoner og datamaskiner, så en venn, et søskenbarn eller en besteforelder kan være med fra det de allerede har i hendene. Én spiller deler en romkode, de andre skriver den inn, og det er alt: ingenting å installere, ingen å registrere.</p>
+      <p data-i18n="parents.p4">Noen av spillene kan spilles sammen over internett, og de kjører i nettleseren på nettbrett, telefoner og datamaskiner, så en venn, et søskenbarn eller en besteforelder kan være med fra det de allerede har i hendene. Én spiller deler en romkode, de andre trykker den inn, og det er alt: ingenting å installere, ingen å registrere. I selve arkaden er flerspiller slått på fra starten av. Da kan alle som er inne, se gopheren til barnet ditt, navnet den har og hva den har på seg, og enhetene kobler seg rett til hverandre, så de kan se hverandres IP-adresse. Navnet er tilfeldig til noen endrer det i menyen, og det finnes ingen chat. Slår dere av flerspiller på startskjermen, sendes ingenting av dette.</p>
       <p data-i18n="parents.p5">Jeg kommer ikke til å selge dataene dine. Jeg vil ikke engang ha dem. Det finnes ingen analyse her og ingen sporing av noe slag, og ingenting blir stille samlet inn mens barnet ditt spiller. Det arkaden husker er lite, og det blir værende på enheten du spiller på: om lyden er på, hvor skarp du vil ha himmelen. Hvis kontoer og lagret fremgang kommer en dag, er det der de blir lagret også. Og hvis noe forlater enheten, som et brev barnet ditt velger å legge i arkadens postkasse, inneholder det det de skrev, hvilket spill det handlet om, og et tilfeldig navn arkaden har gitt denne nettleseren — noe sånt som gc-7f3q-k2m9. Det navnet er hvordan svaret mitt finner veien tilbake til riktig postkasse, og det betyr at jeg kan se at to brev kom fra samme sted, som er det som gjør en samtale mulig i det hele tatt. Det er også alt jeg noen gang vet: ikke noe ekte navn, ingen konto, ingen e-post, ingenting om hvem eller hvor du er. Det hører til en nettleser og ikke til en person, og tømmer du nettleserens data, er det borte for godt. Selskapet som bringer posten for meg, Forminit, oppbevarer brevene på servere i Irland og noterer, som alle postvesen, hvilken internettadresse de kom fra. Jeg bruker den aldri til noe, og jeg sletter brevene når jeg har svart på dem.</p>
       <p data-i18n="parents.p6">Alt i arkaden er gratis i dag. Hvis den noen gang skal betale for seg selv, blir det gjennom tullete hatter og skyvenner for alle som har lyst til å bidra. Aldri et abonnement, aldri en pris på et spill, og aldri noe som gir én spiller en fordel eller låser en del av et spill.</p>
       <p data-i18n="parents.p7">Arkaden er fortsatt i beta og vokser. Spillene kan ha ulikt tempo og ulik vanskelighetsgrad, så jeg inviterer deg til å utforske sammen med barnet ditt og velge det som passer for familien deres.</p>
@@ -354,7 +366,20 @@
        sky's detail became something js/quality.js finds by watching the frame
        rate rather than something anybody sets. -->
   <div class="pause-pair">
+    <button id="together" class="ghost" type="button" aria-pressed="false">Flerspiller: av</button>
     <button id="stats" class="ghost" type="button" aria-pressed="false">Ytelse: av</button>
+  </div>
+  <!-- What the others see over your gopher. Used only while with others, but
+       always here: a name is something you should be able to fix beforehand. -->
+  <div class="name-row">
+    <label class="lang-cap" for="my-name" data-i18n="name">Navn</label>
+    <input id="my-name" class="name-field" type="text" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    <button id="my-name-roll" class="name-die" type="button" data-i18n-label="name.roll" aria-label="Et annet navn" title="Et annet navn">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M8.6 8.6h.01M15.4 8.6h.01M12 12h.01M8.6 15.4h.01M15.4 15.4h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
   </div>
   <!-- Waving the title card's offer away must not delete the feature, so this
        is the way back to it. js/install.js reveals it on the same devices and

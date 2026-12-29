@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>test gophers</title>
+<!--
+  gophers.html — a page of make-believe visitors, for seeing a crowd before
+  there is one. Each is a real visitor to js/meet.js: its own number, its own
+  knock, its own connections. Only the walking is made up, and every one is
+  named TEST so nobody takes them for a person.
+
+    node tools/match/local.mjs
+    http://localhost:7777/arcade/tools/match/gophers.html?n=5
+
+  Refuses to run on the live site.
+-->
+<style>body { font: 14px ui-monospace, monospace; background: #0b0f1a; color: #cfe; }</style>
+<pre id="out"></pre>
+<script type="module">
+  import { createMeeting } from '../../js/meet.js';
+  const q = new URLSearchParams(location.search), n = Math.min(50, +(q.get('n') ?? 5));
+  const HATS = ['topHat', 'crown', 'vikingHelmet', 'propellerCap', 'antennae', 'sunglasses', 'headphones', 'bowTie'];
+  // The welcome cloud, where everybody arrives.
+  const spot = () => ({ x: (Math.random() - 0.5) * 7, y: 0, z: 1 + Math.random() * 5 });
+  const all = [];
+  if (!/^(gophercloud\.games|ivaruf\.github\.io)$/.test(location.hostname)) for (let i = 0; i < n; i++) {
+    const g = { ...spot(), yaw: 0, goal: spot(), rest: 0, fly: i % 5 === 4 };
+    if (g.fly) g.y = 1.5;
+    g.meeting = createMeeting({
+      me: () => ({ x: g.x, y: g.y, z: g.z, yaw: g.yaw, fly: g.fly, ground: !g.fly, sit: false, busy: false }),
+      look: { name: `TEST ${i + 1}`, worn: i % 3 ? [HATS[i % HATS.length]] : [] }, cap: 8, want: 24,
+    });
+    all.push(g);
+    setTimeout(() => g.meeting.join(), i * 250);
+  }
+  let was = performance.now();
+  setInterval(() => {
+    const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000);
+    was = now;
+    for (const g of all) {
+      if (g.rest > 0) { g.rest -= dt; continue; }
+      const dx = g.goal.x - g.x, dz = g.goal.z - g.z, d = Math.hypot(dx, dz);
+      if (d < 0.2) { g.goal = spot(); g.rest = Math.random() * 3; continue; }
+      g.yaw = Math.atan2(dx, dz);
+      g.x += (dx / d) * 3 * dt;
+      g.z += (dz / d) * 3 * dt;
+    }
+  }, 33);
+  window.gophers = all;
+  setInterval(() => {
+    document.getElementById('out').textContent = all.map((g, i) => `TEST ${i + 1}  ${g.meeting.status}  connections ${g.meeting.crowd?.links.size ?? 0}  knows ${g.meeting.crowd?.folk.size ?? 0}`).join('\n') || 'not here';
+  }, 500);
+</script>
