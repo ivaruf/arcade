@@ -1518,6 +1518,8 @@ function setName(name) {
 setName(savedName() || roll(getLang()));
 for (const field of nameFields) {
   field.addEventListener('change', () => setName(field.value));
+  // iOS slides the page up for its keyboard and does not always slide it back.
+  field.addEventListener('blur', () => scrollTo(0, 0));
   field.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== 'Escape') return;
     e.stopPropagation(); // Escape leaves the field, not the menu around it

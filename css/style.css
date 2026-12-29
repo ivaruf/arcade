@@ -443,8 +443,9 @@ kbd {
    squeeze in the max-height block further down is the plan. touch-action has to
    be said here because `body` sets `none` to stop the sky being dragged around,
    and a panel that cannot be scrolled by a finger is not a safety net at all. */
-.pause {
-  max-height: calc(100dvh - 20px);
+.pause, .title {
+  max-height: calc(100vh - 16px); /* where dvh is not known */
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
   touch-action: pan-y;
 }
@@ -1616,4 +1617,49 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
   .title .offer-go { padding-inline: 10px; letter-spacing: .04em; white-space: nowrap; }
   .title .lang-btn { gap: 6px; padding-inline: 6px; letter-spacing: 0; }
   .title > .skip-next { grid-area: skip; margin: 0 auto; align-self: start; }
+}
+
+/* ---------- the same phone before fullscreen ----------
+   With the browser's own bars showing, which on an iPhone is always, a sideways
+   phone has 230-340px left. What goes is what can be done without: the tagline
+   and the blurb. The two columns end level: what you are called and the offer
+   to install on the left, going in on the right. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .card.title {
+    padding: 12px 18px;
+    grid-template-areas:
+      "sign  with"
+      "sign  note"
+      "name  walk"
+      "offer lang";
+    grid-template-rows: none;
+    row-gap: 7px;
+  }
+  .title > .sub, .title > .blurb { display: none; }
+  .title > .skip-next { grid-area: offer; align-self: center; }
+  .title > .switch { min-height: 40px; padding-block: 5px; }
+  .title > #walk-in { min-height: 44px; padding-block: 8px; }
+  .title .offer-go { min-height: 40px; padding-block: 6px; }
+
+  /* The menu: the hint line goes, and the language moves under the sound. */
+  .card.pause {
+    padding-block: 10px;
+    grid-template-rows: none;
+    grid-template-areas:
+      "sign   sign"
+      "resume name"
+      "board  pair"
+      "board  install"
+      "lang   welcome";
+  }
+  .pause > .sign { font-size: 18px; margin: 0; }
+  .pause .board-note { display: none; }
+  .pause > .board { padding-block: 7px; }
+  .pause > .lang-row { align-self: center; }
+}
+/* An iPhone SE of the first kind is 568 wide. */
+@media (orientation: landscape) and (max-height: 360px) and (max-width: 620px) {
+  .lang-btn .flag { display: none; }
+  .title .offer-go { min-width: 0; letter-spacing: 0; font-size: 10px; gap: 4px; padding-inline: 4px; }
+  .title > .offer { min-width: 0; }
 }
