@@ -60,6 +60,17 @@
     <span class="switch-track" aria-hidden="true"></span>
   </button>
   <p id="others-note" class="others-note" data-i18n="together.note">Flerspiller kobler deg rett til andre spillere, og de kan se IP-adressen din.</p>
+  <!-- The same name as in the menu; js/main.js keeps the two in step. -->
+  <div class="name-row">
+    <label class="lang-cap" for="title-name" data-i18n="name">Navn</label>
+    <input id="title-name" class="name-field" type="text" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    <button id="title-name-roll" class="name-die" type="button" data-i18n-label="name.roll" aria-label="Et annet navn" title="Et annet navn">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M8.6 8.6h.01M15.4 8.6h.01M12 12h.01M8.6 15.4h.01M15.4 15.4h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
   <button id="walk-in" class="neon" type="button" data-i18n="enter">Gå inn i arkaden</button>
   <!-- THE LANGUAGE, before anyone has played (hub §2, "Two languages"): the
        player who needs it most is the stranger who cannot read the Norwegian

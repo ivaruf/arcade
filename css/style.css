@@ -385,9 +385,10 @@ kbd {
 .switch[aria-checked="true"] .switch-track::after { transform: translateX(20px); background: #eafff9; }
 .others-note { margin: 8px 2px 12px; font-size: 12.5px; line-height: 1.45; text-align: left; color: #b4bfca; }
 
-/* The gopher's name, in the menu. Same
+/* The gopher's name, on the welcome card and in the menu. Same
    gutter as the language row, so the two captions and controls line up. */
 .name-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.title > .name-row { margin: 0 0 12px; }
 .name-field {
   flex: 1 1 auto;
   min-width: 0;
@@ -1595,9 +1596,9 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
       "sign  with"
       "sub   note"
       "blurb walk"
-      "blurb lang"
-      "blurb offer"
-      "blurb skip";
+      "name  lang"
+      ".     offer"
+      ".     skip";
     grid-template-rows: auto auto auto auto auto 1fr;
     column-gap: 26px;
     row-gap: 8px;
@@ -1610,6 +1611,9 @@ body.taking-home #touch, body.taking-home #hud { visibility:hidden; }
   .title > .switch { grid-area: with; }
   .title > .others-note { grid-area: note; margin: 0; font-size: 12px; }
   .title > .lang-row { grid-area: lang; margin: 0; }
+  .title > .name-row { grid-area: name; margin: 0; }
   .title > .offer { grid-area: offer; margin: 0; }
+  .title .offer-go { padding-inline: 10px; letter-spacing: .04em; white-space: nowrap; }
+  .title .lang-btn { gap: 6px; padding-inline: 6px; letter-spacing: 0; }
   .title > .skip-next { grid-area: skip; margin: 0 auto; align-self: start; }
 }

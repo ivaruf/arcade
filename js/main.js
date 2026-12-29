@@ -1508,19 +1508,30 @@ $('together').addEventListener('click', () => {
 });
 
 /** What the others call you: rolled the first time, kept here. An empty field is not a name, so the last one comes back. */
-const nameField = $('my-name');
+const nameFields = document.querySelectorAll('.name-field'); // the welcome card's and the menu's
 function setName(name) {
   look.name = clean(name) || look.name;
   saveName(look.name);
   meeting.crowd?.relook({ name: look.name });
-  nameField.value = look.name;
+  for (const field of nameFields) field.value = look.name;
 }
 setName(savedName() || roll(getLang()));
-nameField.addEventListener('change', () => setName(nameField.value));
-nameField.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameField.blur(); });
-$('my-name-roll').addEventListener('click', () => { setName(roll(getLang(), nameField.value)); sfx.click(); });
+for (const field of nameFields) {
+  field.addEventListener('change', () => setName(field.value));
+  field.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.stopPropagation(); // Escape leaves the field, not the menu around it
+    field.blur();
+  });
+}
+for (const die of document.querySelectorAll('.name-die')) {
+  die.addEventListener('click', () => { setName(roll(getLang(), look.name)); sfx.click(); });
+}
 
 ui.walkIn.addEventListener('click', () => {
+  // iOS leaves a field focused when a button is tapped, so its change event has not come yet.
+  setName($('title-name').value);
+  $('title-name').blur();
   setTogether(others.getAttribute('aria-checked') === 'true');
   walkIn();
 });
