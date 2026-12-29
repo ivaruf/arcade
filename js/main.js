@@ -1,6 +1,6 @@
 // First, so <html lang> and the static page are in the right language before
 // any other module paints a word (js/i18n.js says why Norwegian is the default).
-import { t, getLang, bindLangButtons } from './i18n.js';
+import { t, getLang, bindLangButtons, modeText } from './i18n.js';
 import { createParentsSign } from './parents.js';
 import { seatNear } from './seating.js';
 import { createPets } from './pets.js';
@@ -37,9 +37,10 @@ import { createRockets } from './rockets.js';
 import { loadMachines } from './registry.js';
 import {
   buildWorld, groundAt, insideSky, platformNear, PLATFORMS,
-  SKY, SKY_LOOK, SPAWN,
+  SKY, SKY_LOOK, SPAWN, ZONES, ZONE_LOOK, currentZone, setZone, zoneOf, zoneAt, cameraMask, maskOf, COMMON, MIST,
 } from './room.js';
 import { raiseSigns } from './signs.js';
+import { createGates } from './gates.js';
 import { placeCabinets, setLit, animateCabinets } from './cabinets.js';
 import { createGopher } from './gopher.js';
 import * as input from './controls.js';
@@ -146,6 +147,8 @@ const ui = {
   promptCue: $('prompt-cue'),
   pause: $('pause'),
   resume: $('resume'),
+  games: $('games'),
+  gamesList: $('games-list'),
   menuBtn: $('menu-btn'),
   muteBtn: $('mute-btn'),
   soundBoard: $('sound-board'),
@@ -385,7 +388,7 @@ const look = { name: '', worn: [] };
 const meeting = createMeeting({
   me: () => {
     const p = gopher.pivot.position;
-    return { x: p.x, y: p.y, z: p.z, yaw: gopher.pivot.rotation.y, fly: state.mode === 'fly', ground: state.grounded, sit: state.seated, busy: phase === 'playing' };
+    return { x: p.x, y: p.y, z: p.z, yaw: gopher.pivot.rotation.y, fly: state.mode === 'fly', ground: state.grounded, sit: state.seated, busy: phase === 'playing', zone: zoneNumber() };
   },
   look,
   cap: drawn() < 8 ? 4 : 8,
@@ -458,7 +461,10 @@ let outfitCamera = null;
 /** Width over height of the dresser's preview pane; fitOutfitPreview measures it. */
 let outfitAspect = 1;
 let gopher = null;
+/** Every solid thing in all four skies, and the ones in the sky that is showing. */
+let allBlockers = [];
 let blockers = [];
+let gates = null;
 let near = null;
 
 /**
@@ -487,6 +493,7 @@ async function boot() {
 
   say(t('boot.cabinets', machines.length));
   cabinets = await placeCabinets(scene, shadows, machines);
+  const before = new Set([...scene.meshes, ...scene.particleSystems]);
   customizationStation = createCustomizationStation(scene, shadows);
   pets = createPets(scene);
   parentsSign = createParentsSign(scene);
@@ -507,8 +514,18 @@ async function boot() {
   ));
   takeaway = createTakeawayPanel({ onShut: closeTakeaway });
   rockets = createRockets(scene, sfx, PLATFORMS.find((p) => p.id === 'spectacles'));
-  blockers = [...world.blockers, customizationStation.blocker, pets.blocker, parentsSign.blocker, mailbox.blocker, rockets.blocker, ...dispensers.blockers, ...cabinets.flatMap((c) => c.blockers)];
+  // The furniture of the main island: a landing stands on the same coordinates.
+  const furnish = () => {
+    for (const list of [scene.meshes, scene.particleSystems]) {
+      for (const one of list) if (!before.has(one) && one.layerMask === COMMON) one.layerMask = maskOf('together');
+    }
+  };
+  gates = createGates(scene);
+  allBlockers = [...world.blockers, ...gates.blockers, customizationStation.blocker, pets.blocker, parentsSign.blocker, mailbox.blocker, rockets.blocker, ...dispensers.blockers, ...cabinets.flatMap((c) => c.blockers)]
+    // Zoned once: the riders' boxes move every frame, but never off their island.
+    .map((box) => ({ box, zone: box.zone ?? zoneAt(box.x, box.base ?? 0, box.z) }));
   raiseSigns(scene, cabinets);
+  furnish();
 
   say(t('boot.gopher'));
   gopher = await createGopher(scene, shadows);
@@ -516,6 +533,7 @@ async function boot() {
   gopher.pivot.rotation.y = state.yaw;
   platform = platformNear(SPAWN.x, SPAWN.z, SPAWN.y);
   paintPlatform();
+  paintGames();
 
   // No environment map ships with this page, and a PBR material that is mostly
   // metal with nothing to reflect renders black. The kit only pushes past this
@@ -540,6 +558,7 @@ async function boot() {
   scene.blockMaterialDirtyMechanism = true;
 
   dressTheSky();
+  showZone();
   // The sky's own materials are final now (room.js says which, and why).
   // Frozen, Babylon stops re-checking and re-uploading each of them every
   // frame; quality.setTier thaws everything frozen around a tier change.
@@ -554,6 +573,7 @@ async function boot() {
   const wanted = cabinets.find((c) => c.game && c.game.slug === hashSlug());
   if (wanted) {
     enterFloor(false);
+    if (zoneOf(wanted.room)) { setZone(zoneOf(wanted.room)); showZone(); }
     standAt(wanted);
     startDive(wanted, true);
   } else if (welcomeWanted()) {
@@ -641,6 +661,7 @@ function unpause() {
   if (phase !== 'paused') return;
   phase = 'floor';
   ui.pause.hidden = true;
+  ui.games.hidden = true;
   pauseOpener?.focus?.();
   pauseOpener = null;
   sfx.click();
@@ -648,15 +669,140 @@ function unpause() {
 
 /** Put the gopher on a cabinet's mark, facing it, at a standstill. */
 function standAt(cabinet) {
-  gopher.pivot.position.set(cabinet.stand.x, cabinet.floor, cabinet.stand.z);
-  platform = platformNear(cabinet.stand.x, cabinet.stand.z, cabinet.floor) || platform;
-  state.yaw = cabinet.faceYaw;
+  standOn(cabinet.stand.x, cabinet.floor, cabinet.stand.z, cabinet.faceYaw);
+}
+
+function standOn(x, y, z, yaw) {
+  gopher.pivot.position.set(x, y, z);
+  platform = platformNear(x, z, y) || platform;
+  paintPlatform();
+  state.yaw = yaw;
   gopher.pivot.rotation.y = state.yaw;
   state.vx = state.vy = state.vz = 0;
   state.speed01 = 0;
   state.grounded = true;
   if (state.mode === 'fly') land(true);
 }
+
+// ---------------------------------------------------------------------------
+// Zones: one sky at a time (room.js), changed at a gate or from the list
+// ---------------------------------------------------------------------------
+
+/** What the others are told, 1-4. */
+const zoneNumber = () => ZONES.indexOf(currentZone()) + 1;
+
+/** Everything that follows from which zone is showing. */
+function showZone() {
+  const zone = currentZone();
+  camera.layerMask = cameraMask(zone);
+  blockers = allBlockers.filter((b) => !b.zone || b.zone === zone).map((b) => b.box);
+  mist = -1;
+  weather(gopher.pivot.position);
+  paintCount();
+}
+
+/** Behind the gopher at once, where easeCamera would swing round through scenery. */
+function cameraBehind() {
+  camera.alpha = Math.atan2(-Math.cos(state.yaw), -Math.sin(state.yaw));
+  camera.beta = CAMERA.beta;
+  camera.radius = CAMERA.radius;
+  const p = gopher.pivot.position;
+  cameraTarget.position.set(p.x, p.y + CAMERA.height, p.z);
+  ease.until = 0;
+}
+
+/** Over the seam in the middle of a bridge (gates.js): the same stride, in another part of the sky. */
+function cross({ zone, turn, carry }) {
+  const p = gopher.pivot.position;
+  carry(p);
+  carry(cameraTarget.position);
+  pets.carry(carry);
+  const { vx, vz } = state;
+  state.vx = vx * Math.cos(turn) + vz * Math.sin(turn);
+  state.vz = vz * Math.cos(turn) - vx * Math.sin(turn);
+  state.yaw += turn;
+  gopher.pivot.rotation.y = state.yaw;
+  camera.alpha -= turn;
+  if (ease.alpha != null) ease.alpha -= turn;
+  setZone(zone);
+  showZone();
+  quality.hold(2);
+}
+
+/** The zone's own air, and the white of the cloud between them the deeper in it you are. */
+let mist = -1;
+function weather(p) {
+  const now = gates.mist(p);
+  if (now === mist) return;
+  mist = now;
+  const { air, hemi: light } = ZONE_LOOK[currentZone()];
+  const toward = (from, to) => from + (to - from) * mist;
+  const [r, g, b] = air.map((v, i) => toward(v, MIST[i]));
+  scene.fogColor.set(r, g, b);
+  scene.clearColor.set(r, g, b, 1);
+  hemi.diffuse.set(...light.map((v) => toward(v, 1)));
+  scene.fogDensity = toward(SKY_LOOK.fog, 0.25);
+  glow.intensity = SKY_LOOK.glow * (1 - mist);
+}
+
+/** Every game by zone, behind the menu: the way to one you know the name of, and into the archive. */
+function paintGames() {
+  ui.gamesList.replaceChildren(...ZONES.map((zone) => {
+    const group = document.createElement('section');
+    group.style.setProperty('--tint', ZONE_LOOK[zone].tint);
+    const head = document.createElement('h2');
+    head.textContent = t(`zone.${zone}`);
+    group.append(head);
+    for (const cabinet of cabinets.filter((c) => c.game && c.room !== 'welcome' && zoneOf(c.room) === zone)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const icon = document.createElement('img');
+      icon.src = cabinet.game.icon;
+      icon.alt = '';
+      const words = document.createElement('span');
+      words.textContent = cabinet.game.title;
+      const modes = document.createElement('small');
+      // A pair breaks between the two, never inside one.
+      modes.append(...modeText(cabinet.game).split(/(?<= · )/).map((mode) => {
+        const one = document.createElement('i');
+        one.textContent = mode;
+        return one;
+      }));
+      words.append(modes);
+      button.append(icon, words);
+      button.addEventListener('click', () => visit(cabinet));
+      group.append(button);
+    }
+    return group;
+  }));
+}
+
+function visit(cabinet) {
+  if (state.seated) standFromSeat(true);
+  unpause();
+  if (zoneOf(cabinet.room) !== currentZone()) {
+    setZone(zoneOf(cabinet.room));
+    showZone();
+  }
+  standAt(cabinet);
+  cameraBehind();
+  quality.hold(2);
+}
+
+function openGames() {
+  ui.pause.hidden = true;
+  ui.games.hidden = false;
+  $('games-back').focus();
+  sfx.click();
+}
+function closeGames() {
+  ui.games.hidden = true;
+  ui.pause.hidden = false;
+  $('all-games').focus();
+  sfx.click();
+}
+$('all-games').addEventListener('click', openGames);
+$('games-back').addEventListener('click', closeGames);
 
 // ---------------------------------------------------------------------------
 // The coin: camera to the glass, then the game
@@ -1099,7 +1245,8 @@ function findNear() {
   let best = null;
   let bestDistance = REACH;
   for (const cabinet of cabinets) {
-    if (!cabinet.game) continue;
+    // Islands of other zones, and other storeys, share the ground plan.
+    if (!cabinet.game || zoneOf(cabinet.room) !== currentZone() || Math.abs(pos.y - cabinet.floor) > 1) continue;
     const d = Math.hypot(pos.x - cabinet.stand.x, pos.z - cabinet.stand.z);
     if (d < bestDistance) {
       bestDistance = d;
@@ -1135,13 +1282,17 @@ function updatePrompt(dt) {
     );
     input.setAction('stand'); return;
   }
-  nearParents = state.mode === 'walk' && state.grounded && parentsSign.inReach(gopher.pivot.position);
-  nearSeat = state.mode === 'walk' && state.grounded ? seatNear(gopher.pivot.position) : null;
-  nearPets = state.mode === 'walk' && state.grounded && pets.inReach(gopher.pivot.position);
-  nearCustomization = state.mode === 'walk' && state.grounded && customizationStation.inReach(gopher.pivot.position);
-  nearMailbox = state.mode === 'walk' && state.grounded && mailbox.inReach(gopher.pivot.position);
-  nearDispenser = state.mode === 'walk' && state.grounded ? dispensers.near(gopher.pivot.position) : null;
-  nearRockets = state.mode === 'walk' && state.grounded && rockets.inReach(gopher.pivot.position);
+  const p = gopher.pivot.position;
+  const on = state.mode === 'walk' && state.grounded;
+  // The landings stand on the main island's coordinates, so its furniture is only near somebody on it.
+  const home = on && currentZone() === 'together';
+  nearParents = home && parentsSign.inReach(p);
+  nearSeat = on ? seatNear(p, currentZone()) : null;
+  nearPets = home && pets.inReach(p);
+  nearCustomization = home && customizationStation.inReach(p);
+  nearMailbox = home && mailbox.inReach(p);
+  nearDispenser = on ? dispensers.near(p) : null;
+  nearRockets = home && rockets.inReach(p);
   const previous = near;
   near = findNear();
   if (previous && previous !== near) setLit(previous, false);
@@ -1211,6 +1362,7 @@ scene.onPointerObservable.add((info) => {
   else if (info.type === BABYLON.PointerEventTypes.POINTERUP) dragging = false;
 });
 
+let onBridge = false;
 function updateCamera(dt) {
   if (phase === 'pets' || phase === 'reading' || phase === 'writing' || phase === 'taking') return;
   // While a coin is in the machine the camera belongs to updateDive, and two
@@ -1251,9 +1403,21 @@ function updateCamera(dt) {
   lookLift = damp(lookLift, watchingRockets ? ROCKET_VIEW.lift : 0, 2.5, dt);
   cameraTarget.position.y = damp(cameraTarget.position.y, p.y + CAMERA.height + lookLift, Math.min(rate, 8), dt);
 
+  // On a bridge: low and close enough to follow through the portal instead of
+  // over it, and lined up with the planks whichever way you are looking.
+  const bridge = gates.along(p);
+  if (bridge && !dragging) {
+    camera.beta = damp(camera.beta, 1.43, 4, dt);
+    camera.radius = damp(camera.radius, 3.9, 4, dt);
+    const ahead = -Math.PI / 2 - bridge.yaw;
+    const back = Math.cos(camera.alpha - ahead) < 0;
+    if (bridge.past > 0) camera.alpha = lerpAngle(camera.alpha, ahead + (back ? Math.PI : 0), 1 - Math.exp(-2.5 * dt));
+  } else if (onBridge && !bridge) easeCamera(CAMERA.beta, CAMERA.radius, 1.8);
+  onBridge = !!bridge;
+
   // Drift toward the framing this activity wants, unless the player is
   // dragging the camera themselves — then it is theirs.
-  if (time < ease.until && !dragging) {
+  if (time < ease.until && !dragging && !bridge) {
     camera.radius = damp(camera.radius, ease.radius, 2.5, dt);
     camera.beta = damp(camera.beta, ease.beta, 2.5, dt);
     if (ease.alpha != null) camera.alpha = lerpAngle(camera.alpha, ease.alpha, 1 - Math.exp(-2.5 * dt));
@@ -1275,12 +1439,13 @@ function updatePlatform() {
 
 /** The HUD's "where am I", in the current language: room.js keeps the ids. */
 function paintPlatform() {
-  ui.hudRoom.textContent = t(platform ? `platform.${platform.id}` : 'platform.open');
+  ui.hudRoom.textContent = t(platform ? `platform.${platform.label ?? platform.id}` : 'platform.open');
 }
 
-/** "10 maskiner i lufta", counting the machines that actually got a game. */
+/** "Spill sammen · 6 spill", counting the machines that actually got a game. */
 function paintCount() {
-  ui.hudCount.textContent = t('hud.count', cabinets.filter((c) => c.game).length);
+  const zone = currentZone();
+  ui.hudCount.textContent = t('hud.count', t(`zone.${zone}`), cabinets.filter((c) => c.game && zoneOf(c.room) === zone).length);
 }
 
 /** Who else is here, under it. Only while with others: alone, there is nothing to say. */
@@ -1292,19 +1457,13 @@ function paintFolk() {
 }
 
 /**
- * The sky, applied once. The building damped a lighting preset per room; up
- * here there is one set of weather and the platforms differ by their own
- * materials, so this runs at boot and never again.
+ * The sky, applied once at boot: what is the same weather everywhere. The
+ * haze and the light from above change with the zone (weather).
  */
 function dressTheSky() {
   hemi.intensity = SKY_LOOK.hemi;
-  hemi.diffuse = BABYLON.Color3.FromArray(SKY_LOOK.hemiColour);
   hemi.groundColor = BABYLON.Color3.FromArray(SKY_LOOK.groundColour);
   sun.intensity = SKY_LOOK.sun;
-  glow.intensity = SKY_LOOK.glow;
-  scene.fogDensity = SKY_LOOK.fog;
-  scene.fogColor = BABYLON.Color3.FromArray(SKY_LOOK.air);
-  scene.clearColor = new BABYLON.Color4(...SKY_LOOK.air, 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -1321,7 +1480,7 @@ function render() {
 
     if (input.tookPause()) {
       if (phase === 'floor') pause();
-      else if (phase === 'paused') unpause();
+      else if (phase === 'paused') { if (ui.games.hidden) unpause(); else closeGames(); }
       else if (phase === 'customizing') closeCustomization();
       else if (phase === 'pets') pets.close();
       else if (phase === 'reading') closeParents();
@@ -1336,6 +1495,9 @@ function render() {
       else if (!state.seated) {
         if (state.mode === 'fly') updateFly(dt);
         else updateWalk(dt);
+        if (state.mode === 'walk') gates.rail(gopher.pivot.position);
+        const over = gates.crossing(gopher.pivot.position);
+        if (over) cross(over);
       }
       updatePlatform();
       updatePrompt(dt);
@@ -1376,11 +1538,13 @@ function render() {
     }
 
     updateCamera(dt);
+    weather(gopher.pivot.position);
+    gates.animate(dt, scene.fogDensity, camera.globalPosition);
     if (gopher) gopher.animate(time, dt, state);
     animateCabinets(cabinets, near, time);
     animateWorld(dt);
     rockets?.animate(dt);
-    folk?.animate(meeting.crowd, time, dt, phase === 'floor');
+    folk?.animate(meeting.crowd, time, dt, phase === 'floor', ZONES.indexOf(currentZone()) + 1);
     if (phase === 'floor') pets?.animate(dt, time, gopher?.pivot.position, state, groundAt, blockers);
     // Inside a game the sky is not drawn at all; anywhere else, the shadow
     // map goes where the gopher is, nudged toward what the camera faces.
@@ -1704,6 +1868,7 @@ document.addEventListener('arcade:lang', () => {
   if (!gopher) return; // still booting: boot() paints these once it is done
   paintPlatform();
   paintCount();
+  paintGames();
   paintOutfit();
   paintTogether();
 });

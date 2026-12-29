@@ -102,7 +102,7 @@ const STRINGS = {
     'boot.failed': (why) => `Arkaden ville ikke åpne seg: ${why}`,
 
     // ---- the welcome card
-    'title.blurb': 'Hver maskin står på sin egen sky. Hopp to ganger for å ri på skyen, og fly dit du vil.',
+    'title.blurb': 'Gå gjennom en port og over brua til flere spill. Hopp to ganger for å ri på skyen, og fly dit du vil.',
     'enter': 'Gå inn i arkaden',
     'together.note': 'Flerspiller kobler deg rett til andre spillere, og de kan se IP-adressen din.',
     'lang': 'Språk',
@@ -142,7 +142,7 @@ const STRINGS = {
     'install.close': 'Ikke nå — det går fint å spille her',
 
     // ---- HUD and the corner
-    'hud.count': (n) => `${n} ${plural(n, 'maskin', 'maskiner')} i lufta`,
+    'hud.count': (zone, n) => `${zone} · ${n} spill`,
     'folk.knocking': 'ser etter andre …',
     'folk.alone': 'fant ikke de andre, prøver igjen',
     'folk.in': (n) => (n ? `du og ${n} ${plural(n, 'annen gopher', 'andre gophere')}` : 'ingen andre her akkurat nå'),
@@ -156,6 +156,18 @@ const STRINGS = {
     'mute': 'Slå av lyden',
     'unmute': 'Slå på lyden',
 
+    // ---- the zones, their gates and the list of every game
+    'zone.together': 'Spill sammen',
+    'zone.action': 'Action',
+    'zone.calm': 'Ro og gåter',
+    'zone.archive': 'Arkivet',
+    'gate.home': 'Hovedøya',
+    'mode.online': 'På nett',
+    'mode.screen': 'Samme skjerm',
+    'mode.solo': 'Alene',
+    'games.all': 'Alle spill',
+    'sign.new': 'NYTT SPILL',
+
     // ---- where you are
     'platform.minimaze': 'Kulehagen',
     'platform.zoodoku': 'Gåteenga',
@@ -165,6 +177,11 @@ const STRINGS = {
     'platform.sugarflip': 'Godterifabrikken',
     'platform.ordhagen': 'Ordhagen',
     'platform.spectacles': 'Fyrverkeriplassen',
+    'platform.battle_maze': 'Labyrinten',
+    'platform.bridge': 'Skybrua',
+    'platform.landing_action': 'Maskindekket',
+    'platform.landing_calm': 'Blomsterhagen',
+    'platform.landing_archive': 'Biblioteket',
     'platform.neonfox': 'Neonarenaen',
     'platform.lobbots': 'Prøvefeltet',
     'platform.welcome': 'Velkomstskyen',
@@ -410,7 +427,7 @@ const STRINGS = {
     'boot.noBabylon': 'Babylon.js did not load. The floor needs the network the first time.',
     'boot.failed': (why) => `The arcade did not open: ${why}`,
 
-    'title.blurb': 'Every machine is on its own cloud. Jump twice to ride the cloud, and fly to whichever one you fancy.',
+    'title.blurb': 'Walk through a gate and over the bridge to more games. Jump twice to ride the cloud, and fly wherever you like.',
     'enter': 'Enter Arcade',
     'together.note': 'Multiplayer connects you directly to other players, who may see your IP address.',
     'lang': 'Language',
@@ -448,7 +465,7 @@ const STRINGS = {
       'instead costs you none of it.',
     'install.close': 'Not now — playing here is fine',
 
-    'hud.count': (n) => `${n} ${plural(n, 'machine', 'machines')} in the sky`,
+    'hud.count': (zone, n) => `${zone} · ${n} ${plural(n, 'game', 'games')}`,
     'folk.knocking': 'looking for others…',
     'folk.alone': 'could not find the others, trying again',
     'folk.in': (n) => (n ? `you and ${n} other ${plural(n, 'gopher', 'gophers')}` : 'nobody else here right now'),
@@ -461,6 +478,18 @@ const STRINGS = {
     'mute': 'Mute',
     'unmute': 'Unmute',
 
+    // ---- the zones, their gates and the list of every game
+    'zone.together': 'Play together',
+    'zone.action': 'Action',
+    'zone.calm': 'Calm and puzzles',
+    'zone.archive': 'The archive',
+    'gate.home': 'Main island',
+    'mode.online': 'Online',
+    'mode.screen': 'Same screen',
+    'mode.solo': 'Solo',
+    'games.all': 'All games',
+    'sign.new': 'NEW GAME',
+
     'platform.minimaze': 'The marble garden',
     'platform.zoodoku': 'The puzzle meadow',
     'platform.geometry_pong': 'The hexagon court',
@@ -469,6 +498,11 @@ const STRINGS = {
     'platform.sugarflip': 'The candy factory',
     'platform.ordhagen': 'The word garden',
     'platform.spectacles': 'Spectacles',
+    'platform.battle_maze': 'The labyrinth',
+    'platform.bridge': 'The cloud bridge',
+    'platform.landing_action': 'The engine deck',
+    'platform.landing_calm': 'The blossom garden',
+    'platform.landing_archive': 'The library',
     'platform.neonfox': 'The neon arena',
     'platform.lobbots': 'The proving ground',
     'platform.welcome': 'The welcome cloud',
@@ -777,3 +811,6 @@ else {
   document.title = t('doc.title');
   paintLangButtons();
 }
+
+/** What a game is played with, in words: "På nett · Samme skjerm", or "Alene". */
+export const modeText = (game) => (game.modes?.length ? game.modes : ['solo']).map((mode) => t(`mode.${mode}`)).join(' · ');

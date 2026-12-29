@@ -376,6 +376,8 @@
        It shared this row with a graphics switch until 2026-11-29, when the
        sky's detail became something js/quality.js finds by watching the frame
        rate rather than something anybody sets. -->
+  <!-- Every game by zone, the archive included: for finding one by name. -->
+  <button id="all-games" class="ghost" type="button" data-i18n="games.all">Alle spill</button>
   <div class="pause-pair">
     <button id="together" class="ghost" type="button" aria-pressed="false">Flerspiller: av</button>
     <button id="stats" class="ghost" type="button" aria-pressed="false">Ytelse: av</button>
@@ -432,6 +434,14 @@
       </button>
     </div>
   </div>
+</div>
+
+<!-- All the games, by zone; js/main.js paintGames fills it. A press takes the
+     gopher straight to that machine. -->
+<div id="games" class="card games" hidden>
+  <p class="sign small" data-i18n="games.all">Alle spill</p>
+  <button id="games-back" class="ghost" type="button" data-i18n="back">Tilbake</button>
+  <div id="games-list" class="games-list"></div>
 </div>
 
 <!-- =========================================================================

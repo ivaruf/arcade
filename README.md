@@ -15,18 +15,32 @@ moved up; `/arcade/cloudnine/` is a redirect so old links still land.
 
 ## The sky
 
-The welcome cloud is surrounded by nine game islands: NeonFox to the
-northwest, Fishtank north, Dam Break northeast, Supermine east, Supermine
-Adventure southeast, Swirls south, Lobbots southwest, and Maxgear west.
-MiniMaze floats above Lobbots in the southwest, Zoodoku above Supermine
-Adventure in the southeast, Geometry Pong above Dam Break in the northeast,
-HEIST above Maxgear's gyro hangar in the west, Starswing above Supermine's
-outcrop in the east, and Sugarflip's candy factory above Fishtank's aquarium in
-the north.
-Their different heights make getting between them a
-short flight.
+The sky is four places, and one is showing at a time (`js/room.js`, `ZONES`):
 
-MiniMaze occupies **The marble garden** at `(-19, 12, 18)`: a floating wooden
+| Zone | Where | Games |
+| --- | --- | --- |
+| Spill sammen | round the main island (the welcome cloud) | Battle Maze, Fishtank, NeonFox, Lobbots, Geometry Pong, Starswing; and Spectacles |
+| Action | round the engine deck | Dam Break, Maxgear, HEIST, Sugarflip |
+| Ro og gåter | round the blossom garden | Swirls, MiniMaze, Zoodoku, Ordhagen |
+| Arkivet | round the library | Supermine, Supermine Adventure |
+
+Three portals stand on the main island. Walk through one and along its bridge
+into a bank of cloud, and when the mist clears you are walking in to a landing
+in another part of the sky, with its games in an arc ahead. You come back the
+way you went. `js/gates.js` moves you from the one bridge to the other where
+the mist hides everything, which is why the zones can share coordinates; the
+portals, bridges and landings are `gateways.py`. *Alle spill* in the menu goes
+straight to a machine. The newest game (last in `games.json`) has a second
+machine on the main island.
+
+**Adding a game**: put its island in a zone with room (`MAX_PER_ZONE`, six),
+in the arc round that zone's landing; `tools/check-registry.mjs` says if it
+collides or the zone is full. **Archiving one**: change its island's `zone` to
+`archive` in `PLATFORMS` and `ISLAND_MODELS`, move its line in `movers`, and move its card on the front
+page. The archive holds the games' own islands; it will want a hall of machines
+instead when there are more than six.
+
+MiniMaze occupies **The marble garden**: a floating wooden
 board in matte dark walnut, with brass trim and a miniature of its first maze, Roll.
 A felt-lined spare-marble tray, tilt wheels, screw heads, underside runners,
 and a brass route inlay finish the workshop. A steel marble
@@ -37,8 +51,7 @@ the arcade shell. Its take-home machine stands 2.4 m west of the cabinet,
 square to it and facing the same way, between the cabinet and the maze
 plinth.
 
-Zoodoku occupies **The puzzle meadow** at `(20, 6.5, 18)`, twelve metres above
-the mining company as MiniMaze is above Lobbots: the island is the game board.
+Zoodoku occupies **The puzzle meadow**: the island is the game board.
 Its deck is exactly nine 1.2 m cells square, cream with the game's teal ink —
 thin cell lines, thick box lines — on a slab of its meadow teal with a sunflower
 reveal, and the nine animal colours studded in order along the two faces the
@@ -59,8 +72,7 @@ to the cabinet, which faces back the way you came. Its cabinet art is
 machine has a face before the game is deployed. It has no take-home machine
 yet; the board keeps `(22.6, 18.0)` beside the cabinet clear for one.
 
-Geometry Pong occupies **The hexagon court** at `(18.25, 12, -18.5)`, eleven
-metres above the reservoir: the island is the table. The game is played round
+Geometry Pong occupies **The hexagon court**: the island is the table. The game is played round
 one tablet lying flat, a finger on each edge, so the deck is that tablet seen
 from above — a near-black slab with a hexagon arena laid into it, each side
 edged in one player's neon (the game's own colours), a pale bumper at every
@@ -79,8 +91,7 @@ and play on the far apron facing back over it; the take-home machine stands
 2.4 m along that apron, square to the cabinet. The cabinet art is the game's
 own 192 px icon, `assets/games/geometry_pong-192.png`, cached with the shell.
 
-Starswing occupies **The star ladder** at `(20, 13, 0)`, the highest deck in
-the sky, over the outcrop as HEIST is over the hangar opposite: the island is
+Starswing occupies **The star ladder**: the island is
 the climb. Over a night-blue deck painted with a dim nebula stands the game's
 sky turned on its edge to face the welcome cloud — five stars zigzagging up
 eight metres, one in each of the game's zone colours in the order you meet
@@ -96,8 +107,7 @@ facing back at it; the take-home machine stands 2.4 m north along that apron.
 The cabinet art is the game's own 192 px icon,
 `assets/games/starswing-192.png`, cached with the shell.
 
-HEIST occupies **The night bank** at `(-21, 11, 0)`, nine and a half metres
-above the gyro hangar: one city block out of the game's comic book at night,
+HEIST occupies **The night bank**: one city block out of the game's comic book at night,
 in its own navy, mustard, cream and siren colours. A navy street runs all the
 way round with a mustard centre line, cream kerbs and a zebra crossing on the
 hub side; in the middle a little stone bank faces the welcome cloud, with four
@@ -118,8 +128,7 @@ take-home machine stands 2.4 m to the left, inside the kerb so the police
 car's street stays clear. The cabinet art is the game's own 192 px icon,
 `assets/games/heist-192.png`, cached with the shell.
 
-Sugarflip occupies **The candy factory** at `(0, 12, -20)`, fourteen and a
-half metres over the aquarium: the factory from the game, on the night shift,
+Sugarflip occupies **The candy factory**: the factory from the game, on the night shift,
 floated on an upside-down waffle cone with a cherry hanging from its tip. The
 deck is a bar of the game's darkest chocolate scored into squares, iced round
 the edge in bubblegum pink with drips running down the sides. At the back
@@ -194,6 +203,11 @@ download the 19 MB world again. Each entry names the cloud-world meshes it
 replaces (disposed once the new file arrives), its blockers, and its `?v=`;
 `sw.js` preloads every one and `tools/check-registry.mjs` holds the two in
 step. A file that fails to load leaves the old island and its old blockers.
+- **Battle Maze** (`battle_maze_island.py`): a keep, two gatehouses, the
+  arena's inlaid sun and a maze to walk; two of the game's own knights duel on
+  the sun (`battle-maze-duel.glb`, posed by `battle_maze_figures.mjs`).
+- **Portals and landings** (`gateways.py -- main|action|calm|archive`), on the
+  helpers in `facets.py` that the labyrinth shares.
 - **Dam Break** (`dam_island_v2.py`): a slice cut from a level — banded
   terrain, the reservoir in the game's depth bands, a player-built crib dam
   of the game's materials about to fail, the house it protects.
@@ -529,6 +543,7 @@ boot card says so plainly if the script never arrives.
 | --- | --- |
 | `js/main.js` | Phases, movement, collision, the camera, the coin |
 | `js/room.js` | The platforms, the sky box, the placements, the mood |
+| `js/gates.js` | The portals' names and light, the mist, and the crossing between zones |
 | `js/cabinets.js` | One machine per game: tint, marquee, CRT art, floor mark |
 | `js/pinball.js` | Sugarflip's machine, the one table: body, playfield, backglass |
 | `js/gopher.js` | Two models, one pivot, and all the procedural animation |

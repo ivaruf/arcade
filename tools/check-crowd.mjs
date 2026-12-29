@@ -19,9 +19,9 @@ for (const [a, b] of Object.values(TEST.ROLL)) for (const x of a) for (const y o
 assert.notEqual(roll('nb', 'x'), 'x');
 
 // ---- the packet
-const rec = { id: 4e9, t: 123456, age: 300, x: -35.5, y: 27.25, z: 44, yaw: 3, fly: true, ground: false, sit: false, busy: true, rev: 7 };
+const rec = { id: 4e9, t: 123456, age: 300, x: -35.5, y: 27.25, z: 44, yaw: 3, fly: true, ground: false, sit: false, busy: true, zone: 4, rev: 7 };
 const back = unpack(pack([rec]))[0];
-for (const k of ['id', 't', 'age', 'fly', 'ground', 'sit', 'busy', 'rev']) assert.equal(back[k], rec[k], k);
+for (const k of ['id', 't', 'age', 'fly', 'ground', 'sit', 'busy', 'zone', 'rev']) assert.equal(back[k], rec[k], k);
 for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(back[k] - rec[k]) < 0.002, k);
 assert.deepEqual(unpack(pack([rec]).slice(0, -1)), [], 'a cut packet says nothing');
 assert.deepEqual(unpack(new Uint8Array(0)), []);

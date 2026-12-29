@@ -29,12 +29,12 @@
  * the platform names and the welcome board's sentences change.
  * ========================================================================== */
 
-import { BEACONS, PLATFORMS } from './room.js';
-import { t } from './i18n.js';
+import { BEACONS, PLATFORMS, assignZone, zoneOf, NEWEST } from './room.js';
+import { t, modeText } from './i18n.js';
 import './version.js';
 
 /** Every board's redraw, for the language switch. */
-const redraws = [];
+export const redraws = [];
 document.addEventListener('arcade:lang', () => {
   for (const redraw of redraws) redraw();
 });
@@ -42,7 +42,7 @@ document.addEventListener('arcade:lang', () => {
 const css = (c) => `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)})`;
 
 /** Fit full titles by sizing the type, rather than truncating game names. */
-function lettering(ctx, label, x, y, width, size, weight = 650) {
+export function lettering(ctx, label, x, y, width, size, weight = 650) {
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -52,12 +52,23 @@ function lettering(ctx, label, x, y, width, size, weight = 650) {
   ctx.fillText(label, x, y);
 }
 
+/**
+ * Painted metal that can stand on the welcome cloud. PBR like the models, not
+ * StandardMaterial: the two lamps over the cloud (main.js) fall off with
+ * distance only for PBR, and anything else under them burns out to white.
+ */
+export function paint(scene, name, hex) {
+  const mat = new BABYLON.PBRMaterial(name, scene);
+  mat.albedoColor = BABYLON.Color3.FromHexString(hex).toLinearSpace();
+  mat.metallic = 0.2;
+  mat.roughness = 0.45;
+  return mat;
+}
+
 /** Enamel face, brass reveal and a solid backing; distinct front/back faces. */
-function board(name, texture, width, height, scene, reverseTexture = texture) {
+export function board(name, texture, width, height, scene, reverseTexture = texture) {
   const node = new BABYLON.TransformNode(name, scene);
-  const edge = new BABYLON.StandardMaterial(`${name}:edge`, scene);
-  edge.diffuseColor = new BABYLON.Color3(.34, .26, .15);
-  edge.specularColor = new BABYLON.Color3(.22, .19, .13);
+  const edge = paint(scene, `${name}:edge`, '#574226');
   const body = BABYLON.MeshBuilder.CreateBox(`${name}:frame`, { width: width + .065, height: height + .065, depth: .09 }, scene);
   body.material = edge; body.parent = node; body.isPickable = false;
   for (const [turn, image] of [[0, texture], [Math.PI, reverseTexture]]) {
@@ -77,7 +88,7 @@ function board(name, texture, width, height, scene, reverseTexture = texture) {
   return node;
 }
 
-function enamel(ctx, w, h, tint) {
+export function enamel(ctx, w, h, tint) {
   const wash = ctx.createLinearGradient(0, 0, 0, h);
   wash.addColorStop(0, '#193639'); wash.addColorStop(1, '#0c2025');
   ctx.fillStyle = wash; ctx.fillRect(0, 0, w, h);
@@ -89,15 +100,16 @@ function enamel(ctx, w, h, tint) {
   }
 }
 
-function drawBeacon(ctx, w, h, titles, subtitle, tint) {
+function drawBeacon(ctx, w, h, titles, subtitle, modes, tint) {
   enamel(ctx, w, h, tint);
   ctx.fillStyle = '#c3b291';
   // "The marble garden" boards as MARBLE GARDEN; Norwegian names carry their
   // article on the end ("Kulehagen") and have nothing to strip.
-  lettering(ctx, subtitle.replace(/^The /, '').toUpperCase(), w / 2, h * .23, w * .83, h * .09, 550);
+  lettering(ctx, subtitle.replace(/^The /, '').toUpperCase(), w / 2, h * .22, w * .83, h * .1, 550);
   ctx.fillStyle = '#fff8e9';
-  titles.forEach((title, i) => lettering(ctx, title, w / 2, h * (.57 + (i - (titles.length - 1) / 2) * .24), w * .85, h * (titles.length > 1 ? .18 : .27)));
-  ctx.fillStyle = tint; ctx.beginPath(); ctx.arc(w / 2, h * .88, 3, 0, Math.PI * 2); ctx.fill();
+  titles.forEach((title, i) => lettering(ctx, title, w / 2, h * (.51 + (i - (titles.length - 1) / 2) * .24), w * .85, h * (titles.length > 1 ? .18 : .27)));
+  ctx.fillStyle = tint;
+  lettering(ctx, modes, w / 2, h * .81, w * .85, h * .15, 600);
 }
 
 /**
@@ -128,6 +140,7 @@ export function raiseSigns(scene, cabinets) {
         1536, 512,
         here.map((c) => c.game.title),
         platform ? t(`platform.${platform.id}`) : '',
+        modeText(here[0].game),
         tint,
       );
       texture.update();
@@ -141,7 +154,27 @@ export function raiseSigns(scene, cabinets) {
     sign.rotation.y = Math.atan2(-mast.x, -mast.z) + Math.PI;
     // Placed once and never moved again: no world matrix to recompute.
     for (const mesh of sign.getChildMeshes()) mesh.freezeWorldMatrix();
+    assignZone(sign, zoneOf(id));
   }
+  if (byPlatform.has('welcome')) raiseNewSign(scene, css(byPlatform.get('welcome')[0].accent));
+}
+
+/** Over the newest game's machine on the welcome cloud. */
+function raiseNewSign(scene, tint) {
+  const texture = new BABYLON.DynamicTexture('newest', { width: 768, height: 192 }, scene, true);
+  const draw = () => {
+    const ctx = texture.getContext();
+    enamel(ctx, 768, 192, tint);
+    ctx.fillStyle = '#fff8e9';
+    lettering(ctx, t('sign.new'), 384, 104, 640, 88);
+    texture.update();
+  };
+  draw();
+  redraws.push(draw);
+  const sign = board('newest', texture, 1.12, .28, scene);
+  sign.position.set(NEWEST.x, 2.42, NEWEST.z + .1);
+  sign.rotation.y = NEWEST.yaw + Math.PI;
+  for (const mesh of sign.getChildMeshes()) mesh.freezeWorldMatrix();
 }
 
 /** Reface the existing sideboard, preserving its legs and collision footprint. */

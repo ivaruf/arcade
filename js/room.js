@@ -11,9 +11,10 @@ import { createStarswingIsland } from './starswing.js';
 import { createSugarflipIsland } from './sugarflip.js';
 import { createOrdhagenIsland } from './ordhagen.js';
 import { createSpectaclesIsland } from './spectacles.js';
+import { createBattleMazeDuel } from './battlemaze.js';
 
 /* =============================================================================
- * room.js — the sky: five platforms, one big volume, and nothing underneath.
+ * room.js — the sky: islands in four zones, one big volume, nothing underneath.
  *
  * ---------------------------------------------------------------------------
  * WHY THIS IS SO MUCH SMALLER THAN IT WAS
@@ -53,51 +54,57 @@ const ASSETS = './assets/3d/';
  * main.js the only thing between the player and an endless drop.
  *
  * They are deliberately CLOSE: 17 to 22 m from the welcome cloud, three or
- * four seconds of flight. You can see all of them from where you arrive, so
+ * four seconds of flight. You can see a whole zone from where you arrive, so
  * finding a game is never the puzzle. The fun is the flying, not the hunting.
+ *
+ * ZONES (since 2026-12-29). Fifteen islands round one cloud was a crowd: two
+ * storeys of them, old beside new, and no telling which you could play with
+ * somebody. So the sky is four places, each with an island in its middle and
+ * its games in an arc round it: the welcome cloud with the games you play
+ * together, and three landings you reach over a bridge (GATES below). They
+ * share these coordinates and one is showing at a time; js/gates.js makes the
+ * change where the bridge is deepest in cloud, so to whoever crosses they are
+ * simply far apart. Two zones may use the same place, two islands of one zone
+ * may not, and MAX_PER_ZONE is where a zone is full: an island more than that
+ * means a new zone or something for the archive.
  */
 export const PLATFORMS = [
-  { id: 'minimaze', name: 'The marble garden', x: [-25, -13], z: [13, 23], y: 12 },
-  // Exactly nine 1.2 m cells square: the deck is the board (js/zoodoku.js).
-  // Above the mining company as MiniMaze is above Lobbots, twelve metres up.
-  { id: 'zoodoku', name: 'The puzzle meadow', x: [14.6, 25.4], z: [12.6, 23.4], y: 6.5 },
-  // A hexagon arena on a black deck (js/geometrypong.js), eleven metres above
-  // the reservoir as MiniMaze is above Lobbots: the northeast's upper island.
-  { id: 'geometry_pong', name: 'The hexagon court', x: [11.5, 25], z: [-24.75, -12.25], y: 12 },
-  // A comic-book city block at night, its bank facing the hub (js/heist.js).
-  // Over the gyro hangar, as MiniMaze is over Lobbots: the west's upper
-  // island, set back a metre so the hangar's own sign still clears its keel.
-  { id: 'heist', name: 'The night bank', x: [-28, -14], z: [-7, 7], y: 11 },
+  // ---- the main island and what lies round it: the games you play together
+  { id: 'welcome', zone: 'together', name: 'The welcome cloud', x: [-6, 6], z: [-5, 5], y: 0 },
+  { id: 'water', zone: 'together', name: 'The aquarium', x: [-6.5, 6.5], z: [-24, -14], y: -2.5 },
+  { id: 'neonfox', zone: 'together', name: 'The neon arena', x: [-25, -13], z: [-24, -12], y: 2 },
+  { id: 'lobbots', zone: 'together', name: 'The proving ground', x: [-25, -13], z: [12, 24], y: .5 },
+  // A hexagon arena on a black deck (js/geometrypong.js).
+  { id: 'geometry_pong', zone: 'together', name: 'The hexagon court', x: [11.5, 25], z: [-24.75, -12.25], y: 4 },
   // A night-blue deck with a ladder of five stars standing over it and a
-  // comet swinging up them (js/starswing.js). Over the outcrop, as HEIST is
-  // over the hangar opposite: the east's upper island, and the highest deck
-  // in the sky, which also keeps the outcrop out of its own view's frustum.
-  { id: 'starswing', name: 'The star ladder', x: [14, 26], z: [-6, 6], y: 13 },
-  // A candy factory on a chocolate bar on a waffle cone (js/sugarflip.js),
-  // fourteen and a half metres over the aquarium: the north's upper island,
-  // and the last of the five below to get one. High enough to stay out of
-  // the title shot, which looks straight at the aquarium, and to keep the
-  // aquarium out of its own view.
-  { id: 'sugarflip', name: 'The candy factory', x: [-5.5, 5.5], z: [-25.5, -14.5], y: 12 },
-  // A cottage garden in a terracotta flowerpot (js/ordhagen.js), ten and a
-  // half metres over the neon arena: the northwest's upper island, and the
-  // last of the low ones to get one. High enough that the pot's saucer
-  // clears the fox race's glass roof and the arena's own name board.
-  { id: 'ordhagen', name: 'The word garden', x: [-25, -13], z: [-24, -12], y: 12.5 },
-  { id: 'neonfox', name: 'The neon arena', x: [-25, -13], z: [-24, -12], y: 2 },
-  { id: 'lobbots', name: 'The proving ground', x: [-25, -13], z: [12, 24], y: .5 },
-  { id: 'welcome', name: 'The welcome cloud', x: [-6, 6], z: [-5, 5], y: 0 },
-  { id: 'water', name: 'The aquarium', x: [-6.5, 6.5], z: [-24, -14], y: -2.5 },
-  { id: 'race', name: 'The gyro hangar', x: [-23.5, -14.5], z: [-4, 4], y: 1.5 },
-  { id: 'mine', name: 'The outcrop', x: [12, 28], z: [-6, 6], y: -5.5 },
-  { id: 'adventure', name: 'The mining company', x: [14, 26], z: [12, 24], y: -5.5 },
-  { id: 'mine_bridge', name: 'The miners’ bridge', x: [20.8, 23.2], z: [6, 12], y: -5.5 },
-  { id: 'dam', name: 'The reservoir', x: [12.5, 23.5], z: [-23.5, -12.5], y: 1 },
-  { id: 'calm', name: 'The quiet cloud', x: [-4.5, 4.5], z: [13.5, 22.5], y: 6 },
-  // Where the shows go up (js/spectacles.js): past the quiet cloud, seen
-  // from the hub in the gap between it and the puzzle meadow. Beyond it is
-  // open sky to the edge of the world (SKY z 45), to grow into.
-  { id: 'spectacles', name: 'Spectacles', x: [4.5, 14], z: [25, 34], y: 2 },
+  // comet swinging up them (js/starswing.js).
+  { id: 'starswing', zone: 'together', name: 'The star ladder', x: [14, 26], z: [-6, 6], y: 3 },
+  // A stone labyrinth with a knights' arena in its keep's corner (battle_maze_island.py).
+  { id: 'battle_maze', zone: 'together', name: 'The labyrinth', x: [14.5, 28.5], z: [10, 24], y: 1 },
+  // Where the shows go up (js/spectacles.js): beyond it is open sky to the
+  // edge of the world (SKY z 45), to grow into.
+  { id: 'spectacles', zone: 'together', name: 'Spectacles', x: [4.5, 14], z: [25, 34], y: 2 },
+
+  // ---- action
+  { id: 'race', zone: 'action', name: 'The gyro hangar', x: [-23.5, -14.5], z: [-4, 4], y: 1.5 },
+  // A comic-book city block at night, its bank facing east (js/heist.js).
+  { id: 'heist', zone: 'action', name: 'The night bank', x: [-25, -11], z: [-25, -11], y: 3 },
+  // A candy factory on a chocolate bar on a waffle cone (js/sugarflip.js).
+  { id: 'sugarflip', zone: 'action', name: 'The candy factory', x: [-5.5, 5.5], z: [-25.5, -14.5], y: 2.5 },
+  { id: 'dam', zone: 'action', name: 'The reservoir', x: [12.5, 23.5], z: [-23.5, -12.5], y: 1 },
+
+  // ---- calm and puzzles
+  // A cottage garden in a terracotta flowerpot (js/ordhagen.js).
+  { id: 'ordhagen', zone: 'calm', name: 'The word garden', x: [-25.5, -13.5], z: [-6, 6], y: 3.5 },
+  { id: 'minimaze', zone: 'calm', name: 'The marble garden', x: [-25, -13], z: [13, 23], y: 2.5 },
+  { id: 'calm', zone: 'calm', name: 'The quiet cloud', x: [-4.5, 4.5], z: [13.5, 22.5], y: 6 },
+  // Exactly nine 1.2 m cells square: the deck is the board (js/zoodoku.js).
+  { id: 'zoodoku', zone: 'calm', name: 'The puzzle meadow', x: [14.6, 25.4], z: [12.6, 23.4], y: 4 },
+
+  // ---- the archive
+  { id: 'mine', zone: 'archive', name: 'The outcrop', x: [12, 28], z: [-6, 6], y: -5.5 },
+  { id: 'adventure', zone: 'archive', name: 'The mining company', x: [14, 26], z: [12, 24], y: -5.5 },
+  { id: 'mine_bridge', zone: 'archive', name: 'The miners’ bridge', x: [20.8, 23.2], z: [6, 12], y: -5.5 },
 ];
 
 /**
@@ -108,18 +115,112 @@ export const PLATFORMS = [
  */
 export const SKY = { x: [-36, 36], z: [-34, 45], y: [-20, 28] };
 
+/**
+ * The three ways off the welcome cloud. `yaw` is the way you walk on the way
+ * out: at `main`, over the welcome cloud's edge, and at `home`, where the same
+ * bridge comes in over the landing's edge, facing the middle of that zone's
+ * arc of islands. SEAM is how far along the bridge the two places meet, in the
+ * thick of the cloud. In step with assets/3d/source/gateways.py.
+ */
+const turn = (degrees) => degrees * Math.PI / 180;
+export const SEAM = 7;
+export const BRIDGE = { from: 0, to: SEAM + 1.3, half: 0.85 };
+export const LANDING = 5.6; // radius
+const homeGate = (degrees) => ({ x: -Math.sin(turn(degrees)) * (LANDING - 0.5), z: -Math.cos(turn(degrees)) * (LANDING - 0.5), yaw: turn(degrees) });
+export const GATES = {
+  action: { main: { x: 2.55, z: -4.5, yaw: turn(154) }, home: homeGate(202) },
+  calm: { main: { x: -2.55, z: -4.5, yaw: turn(206) }, home: homeGate(-21) },
+  // Behind you as you arrive: there when you look for it, not front and centre.
+  archive: { main: { x: 4.15, z: 4.65, yaw: turn(18) }, home: homeGate(67) },
+};
+
+/** Where a point lies seen from a gate: metres `out` along the way you walk through it, and `side`ways. */
+export function fromGate(gate, x, z) {
+  const s = Math.sin(gate.yaw), c = Math.cos(gate.yaw), dx = x - gate.x, dz = z - gate.z;
+  return { out: dx * s + dz * c, side: dx * c - dz * s };
+}
+
+// The landings, and the bridges at both ends. A landing is `round`; a bridge is
+// a strip from a gate, `way` 1 the way you walk through it or -1 back.
+for (const [zone, { main, home }] of Object.entries(GATES)) {
+  const around = (r) => [-r, r];
+  PLATFORMS.push({ id: `landing_${zone}`, zone, x: around(LANDING), z: around(LANDING), y: 0, round: LANDING });
+  for (const [gate, way, where] of [[main, 1, 'together'], [home, -1, zone]]) {
+    const end = (axis, trig) => [BRIDGE.from, BRIDGE.to].map((d) => gate[axis] + trig(gate.yaw) * way * d);
+    const span = (ends) => [Math.min(...ends) - BRIDGE.half, Math.max(...ends) + BRIDGE.half];
+    PLATFORMS.push({ id: `bridge_${zone}_${way > 0 ? 'out' : 'home'}`, label: 'bridge', zone: where, x: span(end('x', Math.sin)), z: span(end('z', Math.cos)), y: 0, bridge: { gate, way } });
+  }
+}
+
+export const ZONES = ['together', 'action', 'calm', 'archive'];
+export const MAX_PER_ZONE = 6;
+
+/**
+ * Each zone's own weather, so you know which sky you are in before reading a
+ * word. MIST is what all four look like from inside the cloud between them.
+ */
+export const MIST = [0.90, 0.93, 0.97];
+export const ZONE_LOOK = {
+  together: { tint: '#38cdf2', air: [0.46, 0.62, 0.86], hemi: [0.88, 0.93, 1.0] },
+  action: { tint: '#ff7a3c', air: [0.91, 0.67, 0.53], hemi: [1.0, 0.89, 0.82] },
+  calm: { tint: '#7fdc8a', air: [0.53, 0.78, 0.75], hemi: [0.88, 1.0, 0.95] },
+  archive: { tint: '#d9b56c', air: [0.42, 0.41, 0.58], hemi: [0.84, 0.84, 1.0] },
+};
+
+let zone = ZONES[0];
+/** The zone that is showing. */
+export const currentZone = () => zone;
+/** Show another. main.js showZone() does the rest: camera, blockers, weather. */
+export function setZone(id) { if (ZONES.includes(id)) zone = id; }
+const showing = (p) => p.zone === zone;
+/** A platform's zone by its id. */
+export const zoneOf = (id) => PLATFORMS.find((p) => p.id === id)?.zone;
+
+/*
+ * HIDING A ZONE is Babylon's layerMask: a mesh is drawn only by a camera whose
+ * mask shares a bit with it. One number on the camera switches the whole sky,
+ * the culling, shadow and glow passes all obey it, and it does not touch
+ * setEnabled, which some islands use for effects of their own. The low four
+ * bits are the zones; what is in all of them, the loose clouds and whoever walks
+ * about, keeps Babylon's default, which has them all.
+ */
+export const COMMON = 0x0fffffff;
+export const maskOf = (id) => (id ? 1 << ZONES.indexOf(id) : COMMON);
+export const cameraMask = (id) => 0x0ffffff0 | maskOf(id);
+
+/** Everything under `node` belongs to `id`'s zone. */
+export function assignZone(node, id) {
+  const mask = maskOf(id);
+  if ('layerMask' in node) node.layerMask = mask;
+  for (const mesh of node.getChildMeshes(false)) mesh.layerMask = mask;
+}
+
+const outside = (v, [lo, hi]) => Math.max(lo - v, 0, v - hi);
+/** The zone of whatever stands at a point: its nearest platform's. */
+export function zoneAt(x, y, z, among = PLATFORMS) {
+  let best = null;
+  let least = Infinity;
+  for (const p of among) {
+    const d = Math.hypot(outside(x, p.x), y === null ? 0 : p.y - y, outside(z, p.z));
+    if (d < least) { least = d; best = p; }
+  }
+  return best.zone;
+}
+
 /** Where the gopher arrives, and where the world puts it back if it must. */
 export const SPAWN = { x: 0, y: 0, z: 2.6, yaw: Math.PI };
 
 /** Masts carrying each platform's name board; matches build_clouds.py. */
 export const BEACONS = {
-  minimaze: { x: -19, y: 12, z: 22.3, top: 5.2 },
-  zoodoku: { x: 25.0, y: 6.5, z: 20.4, top: 5.2 },
-  geometry_pong: { x: 24.7, y: 12, z: -24.3, top: 5.2 },
-  heist: { x: -27.7, y: 11, z: 6.7, top: 5.2 },
-  starswing: { x: 25.7, y: 13, z: -5.7, top: 5.2 },
-  sugarflip: { x: 4.9, y: 12, z: -24.9, top: 5.2 },
-  ordhagen: { x: -13.45, y: 12.5, z: -23.55, top: 5.2 },
+  minimaze: { x: -19, y: 2.5, z: 22.3, top: 5.2 },
+  zoodoku: { x: 25, y: 4, z: 20.4, top: 5.2 },
+  geometry_pong: { x: 24.7, y: 4, z: -24.3, top: 5.2 },
+  heist: { x: -24.7, y: 3, z: -11.3, top: 5.2 },
+  starswing: { x: 25.7, y: 3, z: -5.7, top: 5.2 },
+  sugarflip: { x: 4.9, y: 2.5, z: -24.9, top: 5.2 },
+  ordhagen: { x: -13.95, y: 3.5, z: -5.55, top: 5.2 },
+  // On the keep, over its battlements.
+  battle_maze: { x: 26.95, y: 1, z: 22.45, top: 6.1 },
   lobbots: { x: -24.5, y: .5, z: 18, top: 5.2 },
   neonfox: { x: -24.5, y: 2, z: -18, top: 5.4 },
   dam: { x: 23, y: 1, z: -18, top: 5.0 },
@@ -133,8 +234,9 @@ export const BEACONS = {
 /**
  * A game's platform, by slug. Anything not named here takes the first free
  * standing anywhere, so a new entry in games.json still gets a machine. The
- * welcome cloud has no standings on purpose: it is where you get your
- * bearings, and a machine on it would be the one everybody played.
+ * welcome cloud has one, and it is not for placing: the newest game gets a
+ * second machine there (NEWEST), so that what is new is the first thing you
+ * walk up to and is never moved to find out what is old.
  */
 export const PLACEMENT = {
   minimaze: 'minimaze',
@@ -144,6 +246,7 @@ export const PLACEMENT = {
   starswing: 'starswing',
   sugarflip: 'sugarflip',
   ordhagen: 'ordhagen',
+  battle_maze: 'battle_maze',
   lobbots: 'lobbots',
   neonfox: 'neonfox',
   maxgear: 'race',
@@ -161,7 +264,13 @@ export const PLACEMENT = {
 const facingHub = (x, z) => Math.atan2(-x, -z);
 const stand = (x, z) => ({ x, z, yaw: facingHub(x, z) });
 
+/** Between the gates, facing the way you arrive. */
+export const NEWEST = { x: 0, z: -4.0, yaw: 0 };
+
 export const SLOTS = {
+  // Land by the brazier, walk past the duel, and play with your back to it, the
+  // curtain wall behind the machine.
+  battle_maze: [{ x: 16.3, z: 21.7, yaw: Math.PI }],
   minimaze: [{ x: -16, z: 20.5, yaw: Math.PI }],
   // Land on the open northwest corner, cross the board past the givens with
   // the animals on your left, and play facing back the way you came.
@@ -172,18 +281,18 @@ export const SLOTS = {
   // Land on the hub side, cross the street at the zebra crossing, and play in
   // front of the bank, facing back the way you came, the vault door on your
   // right as you walk up.
-  heist: [{ x: -19.15, z: -2.0, yaw: Math.PI / 2 }],
+  heist: [{ x: -16.15, z: -20, yaw: Math.PI / 2 }],
   // Land on the hub side, walk in under the ladder of stars, and play on the
   // far apron facing back at it, the comet swinging over your head.
   starswing: [{ x: 24.3, z: 1.6, yaw: -Math.PI / 2 }],
   // The table stands in front of the factory facing the hub, between the
   // lollipop and the conveyor: land on the hub side and it is right there,
   // the backglass lit toward you and the factory behind it.
-  sugarflip: [{ x: -.6, z: -19.4, yaw: 0 }],
+  sugarflip: [{ x: -0.6, z: -19.4, yaw: 0 }],
   // Land on the hub corner, follow the stepping stones past the planter,
   // and play at the back of the lawn, the hollyhocks and the hedge behind
   // the machine. West of it is clear for the take-home machine.
-  ordhagen: [{ x: -15.6, z: -21.0, yaw: 0 }],
+  ordhagen: [{ x: -16.1, z: -3, yaw: 0 }],
   lobbots: [{ x: -22, z: 18, yaw: Math.PI / 2 }],
   neonfox: [{ x: -22, z: -18, yaw: Math.PI / 2 }],
   // Enter from the southwest, pass the reservoir on the right, then play.
@@ -198,25 +307,30 @@ export const SLOTS = {
 };
 
 /**
- * One sky, one mood. The building needed a lighting preset per room; up here
- * every platform is under the same weather, and what tells them apart is
+ * What the weather has in common in every zone; ZONE_LOOK has what differs.
+ * The building needed a lighting preset per room; up here every platform of a
+ * zone is under the same sky, and what tells them apart is
  * their own materials and their own neon rather than the light.
  */
 export const SKY_LOOK = {
   hemi: 1.0,
-  hemiColour: [0.88, 0.93, 1.0],
   groundColour: [0.58, 0.66, 0.82],
   sun: 1.15,
   glow: 0.42,
   fog: 0.0075,
-  air: [0.46, 0.62, 0.86],
 };
 
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
 
-const inRect = (r, x, z) => x >= r.x[0] && x <= r.x[1] && z >= r.z[0] && z <= r.z[1];
+function inRect(p, x, z) {
+  if (x < p.x[0] || x > p.x[1] || z < p.z[0] || z > p.z[1]) return false;
+  if (p.round) return Math.hypot(x, z) <= p.round;
+  if (!p.bridge) return true;
+  const { out, side } = fromGate(p.bridge.gate, x, z);
+  return out * p.bridge.way >= BRIDGE.from && out * p.bridge.way <= BRIDGE.to && Math.abs(side) <= BRIDGE.half;
+}
 
 export const insideSky = (x, y, z) =>
   x >= SKY.x[0] && x <= SKY.x[1] && z >= SKY.z[0] && z <= SKY.z[1] && y >= SKY.y[0] && y <= SKY.y[1];
@@ -225,7 +339,7 @@ export const insideSky = (x, y, z) =>
 export function platformAt(x, z, y) {
   let best = null;
   for (const p of PLATFORMS) {
-    if (!inRect(p, x, z)) continue;
+    if (!showing(p) || !inRect(p, x, z)) continue;
     if (p.y <= y + 0.25 && (!best || p.y > best.y)) best = p;
   }
   return best;
@@ -241,7 +355,7 @@ export function groundAt(x, z, y) {
 export function platformNear(x, z, y) {
   let nearest = null;
   for (const p of PLATFORMS) {
-    if (!inRect(p, x, z)) continue;
+    if (!showing(p) || !inRect(p, x, z)) continue;
     if (!nearest || Math.abs(p.y - y) < Math.abs(nearest.y - y)) nearest = p;
   }
   return nearest;
@@ -348,7 +462,7 @@ export function mergeStatic(meshes, { keep = () => false, cell = 12, label = 'Me
   const merged = [];
   for (const group of groups.values()) {
     if (group.length < 2) continue;
-    const { material, receiveShadows } = group[0];
+    const { material, receiveShadows, layerMask } = group[0];
     try {
       for (const m of group) preturnNormals(m);
       const one = BABYLON.Mesh.MergeMeshes(group, true, true);
@@ -357,6 +471,7 @@ export function mergeStatic(meshes, { keep = () => false, cell = 12, label = 'Me
       one.material = material;
       one.isPickable = false;
       one.receiveShadows = receiveShadows;
+      one.layerMask = layerMask;
       merged.push(one);
     } catch (error) {
       console.warn(`[arcade] could not merge ${group.length} × ${material.name}; left as they were`, error);
@@ -493,13 +608,14 @@ const FURNITURE = [
  * file is rebuilt anyway; polish_environment.py says which scripts to drop.
  */
 export const ISLAND_MODELS = [
-  { id: 'lobbots', file: 'lobbots-island.glb?v=4', replaces: [], blockers: [] },
+  { id: 'lobbots', zone: 'together', file: 'lobbots-island.glb?v=4', replaces: [], blockers: [] },
   {
     // A slice cut from a Dam Break level: banded terrain, the reservoir in the
     // game's depth bands, a player-built crib dam about to fail, the house it
     // is protecting. dam_island_v2.py. Prefixes checked against every node in
     // cloud-world — a bare 'Dam ' would also take the floor and the mast.
     id: 'dam',
+    zone: 'action',
     file: 'dam-island.glb?v=2',
     replaces: ['Dam wall segment', 'Dam crown ', 'Dam handrail post', 'Dam stepped buttress',
       'Dam diorama foundation', 'Dam control hut', 'Control hut ', 'Reservoir ', 'Spillway gate',
@@ -522,6 +638,7 @@ export const ISLAND_MODELS = [
     // east of the lane. adventure_island_v2.py. The assay office, its crates
     // and the miners' bridge stay in cloud-world and keep their blockers.
     id: 'adventure',
+    zone: 'archive',
     file: 'adventure-island.glb?v=2',
     replaces: ['Adventure specimen', 'Adventure mineral', 'Adventure AMETHYST', 'Adventure COPPER ORE',
       'Adventure QUARTZ'],
@@ -537,6 +654,7 @@ export const ISLAND_MODELS = [
     // per ore. supermine_island_v2.py. 'Supermine ' (with the space) is every
     // old prop and nothing else; floor, mast and bridge are all 'Mine …'.
     id: 'supermine',
+    zone: 'archive',
     file: 'supermine-island.glb?v=2',
     replaces: ['Supermine '],
     blockers: [
@@ -552,6 +670,7 @@ export const ISLAND_MODELS = [
     // and a low-poly "NF Rider", the fallback template foxrace.js clones when
     // the game-derived rider below has not arrived. The old island was floor.
     id: 'neonfox',
+    zone: 'together',
     file: 'neonfox-island.glb?v=2',
     replaces: [],
     dynamic: /^NF (Game )?Rider/,
@@ -579,6 +698,7 @@ export const ISLAND_MODELS = [
     // letters. spectacles_island.py. Nothing in cloud-world to replace; without
     // the file spectacles.js builds its plain island instead.
     id: 'spectacles',
+    zone: 'together',
     file: 'spectacles-island.glb?v=1',
     replaces: [],
     blockers: [
@@ -601,10 +721,110 @@ export const ISLAND_MODELS = [
     // triangles (neonfox_rider_from_game.py): the template for the four foxes
     // racing on the glass roof (foxrace.js). Nothing in the world to block.
     id: 'neonfox-rider',
+    zone: 'together',
     file: 'neonfox-rider.glb?v=1',
     replaces: [],
     dynamic: /^NF (Game )?Rider/,
     blockers: [],
+  },
+  {
+    // The labyrinth: a keep and two gatehouses with the game's braziers and
+    // banners, the arena's inlaid sun, a hedge-high maze to walk, a mage, a
+    // captain and a rack of the game's own weapons. battle_maze_island.py,
+    // which prints these boxes.
+    id: 'battle_maze',
+    zone: 'together',
+    file: 'battle-maze-island.glb?v=1',
+    replaces: [],
+    blockers: [
+      { x: 18.19, z: 23.35, hx: 3.24, hz: 0.3, top: 3.35, base: 1 }, { x: 25.06, z: 23.35, hx: 0.89, hz: 0.3, top: 3.35, base: 1 },
+      { x: 27.85, z: 16.24, hx: 0.3, hz: 0.69, top: 3.35, base: 1 }, { x: 27.85, z: 20.56, hx: 0.3, hz: 0.89, top: 3.35, base: 1 },
+      { x: 21.64, z: 23.35, hx: 0.36, hz: 0.55, top: 4.5, base: 1 }, { x: 23.96, z: 23.35, hx: 0.36, hz: 0.55, top: 4.5, base: 1 },
+      { x: 22.8, z: 23.35, hx: 0.9, hz: 0.12, top: 1.8, base: 1 }, { x: 27.85, z: 17.14, hx: 0.55, hz: 0.36, top: 4.5, base: 1 },
+      { x: 27.85, z: 19.46, hx: 0.55, hz: 0.36, top: 4.5, base: 1 }, { x: 27.85, z: 18.3, hx: 0.12, hz: 0.9, top: 1.8, base: 1 },
+      { x: 26.95, z: 22.45, hx: 1.37, hz: 1.37, top: 5.7, base: 1 }, { x: 23.95, z: 10.5, hx: 4.1, hz: 0.23, top: 2.06, base: 1 },
+      { x: 28, z: 12.76, hx: 0.23, hz: 1.99, top: 2.06, base: 1 }, { x: 24.15, z: 14.52, hx: 2.5, hz: 0.23, top: 2.06, base: 1 },
+      { x: 19.9, z: 11.66, hx: 0.23, hz: 0.89, top: 2.06, base: 1 }, { x: 22.56, z: 12.5, hx: 2.54, hz: 0.23, top: 2.06, base: 1 },
+      { x: 24.9, z: 13.13, hx: 0.23, hz: 0.36, top: 2.06, base: 1 }, { x: 26.45, z: 11.19, hx: 0.23, hz: 0.42, top: 2.06, base: 1 },
+      { x: 20.88, z: 11.5, hx: 0.42, hz: 0.42, top: 2.9, base: 1 }, { x: 18.75, z: 20, hx: 0.32, hz: 0.32, top: 2.7, base: 1 },
+      { x: 26.05, z: 16.05, hx: 0.38, hz: 0.38, top: 2.8, base: 1 }, { x: 15.45, z: 16.4, hx: 0.4, hz: 0.4, top: 2.5, base: 1 },
+      { x: 15.1, z: 18.85, hx: 0.3, hz: 1.25, top: 2.25, base: 1 }, { x: 19.15, z: 15.85, hx: 0.33, hz: 0.33, top: 2.3, base: 1 },
+      { x: 26.05, z: 21.55, hx: 0.33, hz: 0.33, top: 2.3, base: 1 }, { x: 14.9, z: 14.1, hx: 0.2, hz: 0.2, top: 3.9, base: 1 },
+      { x: 19, z: 10.4, hx: 0.2, hz: 0.2, top: 3.9, base: 1 },
+    ],
+  },
+  {
+    // The two knights on the sun (battlemaze.js); one skinned mesh.
+    id: 'battle_maze-duel',
+    zone: 'together',
+    file: 'battle-maze-duel.glb?v=1',
+    replaces: [],
+    dynamic: /^Battle Maze duel/,
+    blockers: [],
+  },
+  {
+    // The three portals off the main island, their bridges and the cloud they
+    // run into. gateways.py builds this and the landings; js/gates.js hangs
+    // the names and the light, turns the wheels and thins the cloud.
+    id: 'portals',
+    zone: 'together',
+    file: 'portals.glb?v=1',
+    replaces: [],
+    dynamic: /^(Turning gear|Cloud bank)/,
+    blockers: [],
+  },
+  {
+    // A deck of steel round a brass wheel, with a boiler and what it drives.
+    id: 'landing_action',
+    zone: 'action',
+    file: 'landing-action.glb?v=1',
+    replaces: [],
+    dynamic: /^(Turning gear|Cloud bank)/,
+    blockers: [
+      { zone: 'action', x: -2.13, z: 3.68, hx: 0.85, hz: 0.85, top: 2, base: 0 },
+      { zone: 'action', x: 4.14, z: 1.34, hx: 0.95, hz: 0.75, top: 1.5, base: 0 },
+      { zone: 'action', x: 4.49, z: -1.37, hx: 0.6, hz: 0.6, top: 0.9, base: 0 },
+      { zone: 'action', x: -4.11, z: 2.38, hx: 0.5, hz: 0.7, top: 1.4, base: 0 },
+    ],
+  },
+  {
+    // A garden: grass round a flower of stone, a pond, two cherries in blossom.
+    id: 'landing_calm',
+    zone: 'calm',
+    file: 'landing-calm.glb?v=1',
+    replaces: [],
+    dynamic: /^(Turning gear|Cloud bank)/,
+    blockers: [
+      { zone: 'calm', x: 3.72, z: -0.46, hx: 0.85, hz: 0.85, top: 0.3, base: 0 },
+      { zone: 'calm', x: -1.54, z: -4.01, hx: 0.28, hz: 0.28, top: 2.9, base: 0 },
+      { zone: 'calm', x: 3.69, z: -2.99, hx: 0.28, hz: 0.28, top: 2.3, base: 0 },
+      { zone: 'calm', x: -4.64, z: -0.74, hx: 0.28, hz: 0.28, top: 1.4, base: 0 },
+      { zone: 'calm', x: 3.94, z: 2.56, hx: 0.28, hz: 0.28, top: 1.4, base: 0 },
+      { zone: 'calm', x: -3.6, z: -2.16, hx: 0.55, hz: 0.75, top: 0.44, base: 0 },
+    ],
+  },
+  {
+    // A library without a roof: shelves in an arc round the carpet, and two old
+    // machines under dust sheets.
+    id: 'landing_archive',
+    zone: 'archive',
+    file: 'landing-archive.glb?v=1',
+    replaces: [],
+    dynamic: /^(Turning gear|Cloud bank)/,
+    blockers: [
+      { zone: 'archive', x: -4.72, z: -0.08, hx: 0.23, hz: 0.84, top: 2.15, base: 0 },
+      { zone: 'archive', x: -4.28, z: 1.99, hx: 0.53, hz: 0.89, top: 2.45, base: 0 },
+      { zone: 'archive', x: -2.97, z: 3.67, hx: 0.8, hz: 0.69, top: 1.8, base: 0 },
+      { zone: 'archive', x: -3.34, z: -3.34, hx: 0.66, hz: 0.66, top: 2.15, base: 0 },
+      { zone: 'archive', x: -1.54, z: -4.46, hx: 0.92, hz: 0.46, top: 2.45, base: 0 },
+      { zone: 'archive', x: 0.72, z: -4.54, hx: 0.58, hz: 0.58, top: 1.75, base: 0 },
+      { zone: 'archive', x: 2.59, z: -3.98, hx: 0.58, hz: 0.58, top: 1.6, base: 0 },
+      { zone: 'archive', x: -0.53, z: 4.32, hx: 0.62, hz: 0.62, top: 1.2, base: 0 },
+      { zone: 'archive', x: 0.6, z: 4.86, hx: 0.2, hz: 0.2, top: 0.4, base: 0 },
+      { zone: 'archive', x: 3.81, z: -3.08, hx: 0.2, hz: 0.2, top: 0.42, base: 0 },
+      { zone: 'archive', x: -0.34, z: -3.93, hx: 0.2, hz: 0.2, top: 0.3, base: 0 },
+      { zone: 'archive', x: -3.11, z: 2.52, hx: 0.2, hz: 0.2, top: 0.25, base: 0 },
+    ],
   },
 ];
 
@@ -617,6 +837,17 @@ export async function buildWorld(scene) {
   const dimmed = new Map();
   const islandMeshes = [];
   const dynamicMeshes = new Set();
+  // What a mesh is tagged with has to be settled before anything is merged:
+  // mergeStatic never joins two masks. `claim` hands every mesh made since the
+  // last call to one island's zone, which is how the ones built in code get
+  // theirs without each having to know about zones.
+  const known = new Set();
+  const claim = (id) => {
+    const mask = maskOf(zoneOf(id));
+    for (const list of [scene.meshes, scene.particleSystems]) {
+      for (const one of list) if (!known.has(one)) { known.add(one); if (id) one.layerMask = mask; }
+    }
+  };
   const held = await container('cloud-world.glb?v=centered-welcome-bench-3', scene);
   held.addAllToScene();
 
@@ -631,6 +862,7 @@ export async function buildWorld(scene) {
       for (const mesh of model.meshes) {
         mesh.isPickable = false;
         mesh.receiveShadows = true;
+        mesh.layerMask = maskOf(island.zone);
         // `dynamic` names what the runtime moves (the NeonFox riders): not
         // frozen in place, and kept out of mergeStatic below.
         if (island.dynamic && hasAncestorNamed(mesh, island.dynamic)) { dynamicMeshes.add(mesh); continue; }
@@ -655,14 +887,17 @@ export async function buildWorld(scene) {
     }
     held.meshes = held.meshes.filter((mesh) => !mesh.isDisposed());
   }
-  // Lobbots has no old island underneath, so a failed download would leave
-  // nothing to stand on visibly: give it a plain deck instead.
-  if (!loaded.has('lobbots')) {
-    const deck = BABYLON.MeshBuilder.CreateBox('Lobbots fallback deck',
-      { width: 12, height: .5, depth: 12 }, scene);
-    deck.position.set(-19, .25, 18);
+  // These have no old island underneath, so a failed download would leave
+  // nothing to stand on visibly: give them a plain deck instead.
+  for (const id of ['lobbots', 'battle_maze', 'landing_action', 'landing_calm', 'landing_archive']) {
+    if (loaded.has(id)) continue;
+    const { x, y, z } = PLATFORMS.find((p) => p.id === id);
+    const deck = BABYLON.MeshBuilder.CreateBox(`${id} fallback deck`,
+      { width: x[1] - x[0], height: .5, depth: z[1] - z[0] }, scene);
+    deck.position.set((x[0] + x[1]) / 2, y - .25, (z[0] + z[1]) / 2);
     deck.isPickable = false;
-    const mat = new BABYLON.StandardMaterial('Lobbots fallback steel', scene);
+    deck.layerMask = maskOf(zoneOf(id));
+    const mat = new BABYLON.StandardMaterial(`${id} fallback steel`, scene);
     mat.diffuseColor = BABYLON.Color3.FromHexString('#555b62');
     deck.material = mat;
     deck.freezeWorldMatrix();
@@ -672,7 +907,7 @@ export async function buildWorld(scene) {
   // their full bounds, not their centres: Drifting cloud.007 reaches into the
   // sign even though its centre sits outside the deck. Keep this at load time
   // too so an older cached cloud-world.glb cannot obscure a newly added island.
-  const newIslands = PLATFORMS.filter((p) => ['lobbots', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'sugarflip', 'ordhagen', 'spectacles'].includes(p.id));
+  const newIslands = PLATFORMS.filter((p) => p.bridge || p.round || ['lobbots', 'battle_maze', 'minimaze', 'zoodoku', 'geometry_pong', 'heist', 'starswing', 'sugarflip', 'ordhagen', 'spectacles'].includes(p.id));
   for (const mesh of held.meshes) {
     if (!/^(Near cloud|Drifting cloud)/.test(mesh.name)) continue;
     mesh.computeWorldMatrix(true);
@@ -684,8 +919,22 @@ export async function buildWorld(scene) {
     }
   }
 
+  // cloud-world holds the first eight islands, all of them on the lower
+  // storey, so the ground plan alone says whose a mesh is. Its loose clouds
+  // are weather and belong to every zone.
+  const lower = PLATFORMS.filter((p) => ['neonfox', 'welcome', 'water', 'race', 'mine', 'adventure', 'mine_bridge', 'dam', 'calm'].includes(p.id));
+  for (const mesh of held.meshes) {
+    if (/^(Near cloud|Drifting cloud)/.test(mesh.name) || !mesh.getTotalVertices()) continue;
+    mesh.computeWorldMatrix(true);
+    const c = mesh.getBoundingInfo().boundingBox.centerWorld;
+    mesh.layerMask = maskOf(zoneAt(c.x, null, c.z, lower));
+  }
+  claim();
+
   const swimmers = createAquariumSwimmers(held);
+  claim('water');
   const gears = createGearAnimation(held);
+  claim('race');
   for (const mesh of held.meshes) {
     mesh.isPickable = false;
     mesh.receiveShadows = true;
@@ -731,26 +980,33 @@ export async function buildWorld(scene) {
     if (m.material && !m.isDisposed() && !dynamicMeshes.has(m)) materials.add(m.material);
   }
 
+  claim(); // the merged sky carries its masks already
+
   const minimaze = createMiniMazeIsland(scene, PLATFORMS.find((p) => p.id === 'minimaze'));
   // The board's walls, planks and screws: seventy-odd static boxes folded the
   // same way as Zoodoku's below. `?? []` so an older minimaze.js that does not
   // hand its statics over yet still builds — just in more draw calls.
   for (const one of mergeStatic(minimaze.statics ?? [], { label: 'MiniMaze', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('minimaze');
   // Built in code like MiniMaze, but some two hundred small static meshes, so
   // they are folded by material the same way as the rest of the sky.
   const zoodoku = createZoodokuIsland(scene, PLATFORMS.find((p) => p.id === 'zoodoku'),
     { mast: BEACONS.zoodoku, cabinet: SLOTS.zoodoku[0] });
   for (const one of mergeStatic(zoodoku.statics, { label: 'Zoodoku', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('zoodoku');
   // The same again: one vertex-coloured matte and one draw per neon colour.
   const geometryPong = createGeometryPongIsland(scene, PLATFORMS.find((p) => p.id === 'geometry_pong'),
     { mast: BEACONS.geometry_pong });
   for (const one of mergeStatic(geometryPong.statics, { label: 'Geometry Pong', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('geometry_pong');
   // And HEIST's block: one matte for street, stone and thief, one per glow.
   const heist = createHeistIsland(scene, PLATFORMS.find((p) => p.id === 'heist'), { mast: BEACONS.heist });
   for (const one of mergeStatic(heist.statics, { label: 'Heist', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('heist');
   // And Starswing's ladder: one matte for the deck, one draw per star colour.
   const starswing = createStarswingIsland(scene, PLATFORMS.find((p) => p.id === 'starswing'), { mast: BEACONS.starswing });
   for (const one of mergeStatic(starswing.statics, { label: 'Starswing', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('starswing');
   // And Sugarflip's factory: one matte for chocolate and candy, one draw per glow.
   // Culled by box and not only by sphere, Babylon's default: the factory, its
   // smoke and its cone make one tall mesh whose sphere reaches down into the
@@ -762,6 +1018,7 @@ export async function buildWorld(scene) {
     one.freezeWorldMatrix();
     one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
   }
+  claim('sugarflip');
   // And Ordhagen's garden: one matte for the lot, one draw for the bulbs.
   // Box-culled like Sugarflip's: its pot hangs a tall sphere over the arena.
   const ordhagen = createOrdhagenIsland(scene, PLATFORMS.find((p) => p.id === 'ordhagen'), { mast: BEACONS.ordhagen });
@@ -769,15 +1026,27 @@ export async function buildWorld(scene) {
     one.freezeWorldMatrix();
     one.cullingStrategy = BABYLON.AbstractMesh.CULLINGSTRATEGY_STANDARD;
   }
+  claim('ordhagen');
   // Spectacles: the name on its marquee, and the plain island only if its
   // model did not arrive. The rocket pad on it is main.js's, because it is
   // something the gopher uses rather than scenery.
   const spectacles = createSpectaclesIsland(scene, PLATFORMS.find((p) => p.id === 'spectacles'),
     { model: loaded.has('spectacles') });
   for (const one of mergeStatic(spectacles.statics, { label: 'Spectacles', cell: 1e6 })) one.freezeWorldMatrix();
+  claim('spectacles');
   const swirls = createIslandSwirls(scene, PLATFORMS.find((p) => p.id === 'calm'));
+  claim('calm');
   const neonfox = createNeonFoxFloor(scene, PLATFORMS.find((p) => p.id === 'neonfox'));
   const foxrace = createFoxRace(scene, PLATFORMS.find((p) => p.id === 'neonfox'));
+  claim('neonfox');
+  const duel = createBattleMazeDuel(scene, PLATFORMS.find((p) => p.id === 'battle_maze'));
+  // What moves, by zone: a hidden island costs nothing.
+  const movers = {
+    together: [swimmers, neonfox, foxrace, geometryPong, starswing],
+    action: [gears, heist, sugarflip],
+    calm: [swirls, minimaze, zoodoku, ordhagen],
+    archive: [],
+  };
   // Old props' blockers go with the old props; the new model's come in.
   const swapped = ISLAND_MODELS.filter((island) => loaded.has(island.id));
   const swappedIds = new Set(swapped.map((island) => island.id));
@@ -795,8 +1064,12 @@ export async function buildWorld(scene) {
       ...starswing.blockers,
       ...sugarflip.blockers,
       ...ordhagen.blockers,
+      ...duel.blockers,
       ...spectacles.blockers,
     ],
-    animate(dt) { swimmers.animate(dt); gears.animate(dt); swirls.animate(dt); neonfox.animate(dt); foxrace.animate(dt); minimaze.animate(dt); zoodoku.animate(dt); geometryPong.animate(dt); heist.animate(dt); starswing.animate(dt); sugarflip.animate(dt); ordhagen.animate(dt); },
+    animate(dt) {
+      for (const mover of movers[zone]) mover.animate(dt);
+      duel.animate(zone === 'together');
+    },
   };
 }

@@ -4,6 +4,7 @@
     {
       "slug": "fishtank",
       "tagline": "Eat, grow, and don't get eaten.",
+      "modes": ["online"],
       "nb": {
         "tagline": "Spis, voks, og ikke bli spist.",
         "description": "Svøm, spis mindre fisker, voks deg stor — og prøv å ikke bli lunsj selv."
@@ -51,6 +52,7 @@
       "name": "NeonFox",
       "accent": "#39daf2",
       "icon": "assets/games/neonfox-192.png",
+      "modes": ["online", "screen"],
       "nb": {
         "tagline": "Neon-Kurve for kuleryttere",
         "description": "Rever som rir på lysende kuler og legger igjen neonspor i en liten arena. Treffer du et spor eller veggen, er du ute; den siste som fortsatt rir, vinner runden. En 3D-versjon av Achtung, die Kurve."
@@ -64,6 +66,7 @@
       "tagline": "Big robots, bigger lobs.",
       "description": "Turn-based mech artillery: aim, pick a power, watch the shell cross the hill, then spend your bolts on something unreasonable. Two to ten walkers, hot-seat or against seven kinds of bot.",
       "theme": "#15181e",
+      "modes": ["online", "screen"],
       "nb": {
         "tagline": "Store roboter, enda større skudd.",
         "description": "Turbasert artilleri med kjemperoboter: sikt, velg kraft, se granaten fly over åsen, og bruk boltene dine på noe helt urimelig. To til ti roboter, på samme skjerm eller mot sju slags datamotstandere."
@@ -103,6 +106,7 @@
       "tagline": "Pong with more sides.",
       "description": "Pong on a polygon: two to eight sides, every side somebody's goal. Put a finger on each edge of one tablet, or share a keyboard. First to the target wins.",
       "theme": "#06070c",
+      "modes": ["online", "screen"],
       "nb": {
         "tagline": "Pong med flere sider.",
         "description": "Pong på en mangekant med to til åtte sider, og hver side er noens mål. Sett én finger på hver kant av samme nettbrett, eller del et tastatur. Den som først når poengmålet, vinner."
@@ -129,6 +133,7 @@
       "tagline": "Swing from star to star.",
       "description": "A one-button climb through a glowing night sky. Hold to catch a star and swing round it, let go to fly on to the next, and see how high you can get before the sky leaves you behind.",
       "theme": "#05060f",
+      "modes": ["online", "screen"],
       "nb": {
         "tagline": "Sving deg fra stjerne til stjerne.",
         "description": "En klatretur med én knapp gjennom en lysende nattehimmel. Hold for å gripe en stjerne og svinge rundt den, slipp for å fly videre til den neste, og se hvor høyt du kommer før himmelen drar fra deg."
@@ -158,6 +163,20 @@
       "nb": {
         "tagline": "Finn ordene i hagen.",
         "description": "Et ordletespill i en hage, på norsk og engelsk. Velg størrelse og vanskelighet, dra eller trykk fra første til siste bokstav, og hvert ord du finner, blomstrer på kanten av plantekassen. Nye brett så ofte du vil, også uten nett."
+      }
+    },
+    {
+      "slug": "battle_maze",
+      "name": "BATTLE MAZE",
+      "accent": "#e8622c",
+      "icon": "assets/games/battle_maze-192.png",
+      "tagline": "A melee in a stone labyrinth.",
+      "description": "Knights and mages in a stone labyrinth. Pick a role, read the swing, block or roll, and be the last one standing. Play with friends online or against bots.",
+      "theme": "#0b0e12",
+      "modes": ["online"],
+      "nb": {
+        "tagline": "Nærkamp i en steinlabyrint.",
+        "description": "Riddere og magikere i en labyrint av stein. Velg en rolle, les sverdhogget, blokker eller rull unna, og bli den siste som står. Spill mot venner på nett eller mot datamotstandere."
       }
     }
   ]

@@ -125,6 +125,7 @@ async function describeAt(entry, base, depth = 0) {
     nb: nbOf(entry),
     theme: first(entry.theme, manifest?.theme_color, manifest?.background_color, meta('theme-color')),
     accent: entry.accent || '',
+    modes: entry.modes || [],
     icon: entry.icon
       ? new URL(entry.icon, location.href).href
       : pickIcon(manifest, manifestUrl) || pageIcon(page, base),
@@ -159,6 +160,7 @@ function fallback(entry, base) {
     nb: nbOf(entry),
     theme: entry.theme || '',
     accent: entry.accent || '',
+    modes: entry.modes || [],
     // The cabinet's bundled artwork remains usable when the game is offline
     // or has not been deployed yet. Match describeAt's relative URL handling.
     icon: entry.icon ? new URL(entry.icon, location.href).href : '',

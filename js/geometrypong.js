@@ -227,6 +227,7 @@ export function createGeometryPongIsland(scene, island, { mast } = {}) {
     const mesh = B.MeshBuilder.CreateSphere('Geometry Pong ball', { diameter: 2 * BALL_R, segments: 8 }, scene);
     mesh.material = iceMat;
     mesh.isPickable = false;
+    mesh.position.set(HX, floor + .02 + BALL_R, HZ); // or it waits for its serve at the world's origin
     return { mesh, x: 0, z: 0, vx: 0, vz: 0, speed: SERVE_SPEED, last: -1, side: -1, hitS: 0, eta: 0,
       aim: 0, missed: false, wait: SERVE_WAIT * (1 + 1.6 * i) };
   });

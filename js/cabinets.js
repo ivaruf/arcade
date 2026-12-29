@@ -27,8 +27,8 @@
  * bezel the model already has.
  * ========================================================================== */
 
-import { container, footprintOf, blockerFor, mergeStatic, PLACEMENT, SLOTS, PLATFORMS } from './room.js';
-import { t, gameText } from './i18n.js';
+import { container, footprintOf, blockerFor, mergeStatic, PLACEMENT, SLOTS, PLATFORMS, NEWEST, assignZone, zoneOf } from './room.js';
+import { t, gameText, modeText } from './i18n.js';
 import { TABLE } from './pinball.js';
 
 /**
@@ -201,7 +201,7 @@ function drawScreen(ctx, w, h, game, accent, icon, lit) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#eef2ee';
   ctx.font = `600 ${Math.round(h * 0.115)}px system-ui, sans-serif`;
-  ctx.fillText(fit(ctx, (game.title || '').toUpperCase(), w * 0.88), w / 2, h * 0.71);
+  ctx.fillText(fit(ctx, (game.title || '').toUpperCase(), w * 0.88), w / 2, h * 0.69);
 
   // The tagline in the arcade's language: games.json's `nb` beside the English
   // (js/i18n.js gameText), falling back to English or the game's own manifest.
@@ -209,12 +209,17 @@ function drawScreen(ctx, w, h, game, accent, icon, lit) {
   if (tagline) {
     ctx.fillStyle = 'rgba(217,219,191,.6)';
     ctx.font = `400 ${Math.round(h * 0.062)}px system-ui, sans-serif`;
-    ctx.fillText(fit(ctx, tagline, w * 0.86), w / 2, h * 0.79);
+    ctx.fillText(fit(ctx, tagline, w * 0.86), w / 2, h * 0.775);
   }
+
+  // Who you can play it with: the first thing to know, so not only a tagline.
+  ctx.fillStyle = game.modes?.length ? '#7ff0dc' : 'rgba(217,219,191,.75)';
+  ctx.font = `600 ${Math.round(h * 0.058)}px system-ui, sans-serif`;
+  ctx.fillText(fit(ctx, modeText(game), w * 0.86), w / 2, h * 0.868);
 
   ctx.fillStyle = lit ? '#ffd08a' : 'rgba(250,145,16,.55)';
   ctx.font = `700 ${Math.round(h * 0.07)}px system-ui, sans-serif`;
-  ctx.fillText(t('screen.play'), w / 2, h * 0.93);
+  ctx.fillText(t('screen.play'), w / 2, h * 0.957);
 
   // Scanlines and a soft tube edge, baked in rather than animated.
   ctx.fillStyle = 'rgba(0,0,0,.22)';
@@ -564,6 +569,7 @@ async function machine(scene, shadows, held, spec, game, slot) {
   for (const node of holder.getChildMeshes()) {
     if (node !== screen && node !== marquee && node !== decal) node.freezeWorldMatrix();
   }
+  assignZone(holder, zoneOf(slot.room));
   return cabinet;
 }
 
@@ -625,6 +631,10 @@ function floorPlan(games) {
       entry.slot.hue = hues[i];
     });
   }
+  // The last game in games.json is the newest, and stands on the welcome cloud
+  // as well. Last in the plan, so whoever looks a game up finds its island first.
+  const newest = plan.find((e) => e.game === games.at(-1));
+  if (newest) plan.push({ game: newest.game, slot: { ...NEWEST, room: 'welcome', floor: heightOf('welcome'), hue: newest.slot.hue } });
   return plan;
 }
 

@@ -27,7 +27,7 @@
  * copies must agree; if the trap is ever refined, refine both.
  * ========================================================================== */
 
-import { container, blockerFor, mergeUnder } from './room.js';
+import { container, blockerFor, mergeUnder, assignZone, currentZone, zoneOf, PLACEMENT } from './room.js';
 import { accentFor, realizeInstances, stillParts, foldBody, shareBody } from './cabinets.js';
 import { t } from './i18n.js';
 
@@ -60,8 +60,10 @@ import { t } from './i18n.js';
  * square to it and facing the hub, between the table and the lollipop.
  * Ordhagen's stands 2.4m west of its cabinet at the back of the lawn, square
  * to it and facing the hub, clear of every blocker the garden puts down.
+ * Battle Maze's stands 2.4m east of its cabinet along the same curtain wall.
  */
 const MACHINES = [
+  { slug: 'battle_maze', title: 'BATTLE MAZE', x: 18.75, z: 21.7, y: 1, yaw: Math.PI },
   { slug: 'lobbots', title: 'LOBBOTS', x: -22, z: 15.6, y: .5, yaw: Math.PI / 2 },
   { slug: 'neonfox', title: 'NeonFox', x: -22, z: -21, y: 2, yaw: Math.PI / 2 },
   { slug: 'maxgear', title: 'MAXGEAR', x: -21.85, z: -0.4, y: 1.5, yaw: 1.4581 },
@@ -70,12 +72,12 @@ const MACHINES = [
   { slug: 'supermine', title: 'SUPERMINE', x: 25.32, z: 1.63, y: -5.5, yaw: -Math.PI / 2 },
   { slug: 'supermine_adventure', title: 'SUPERMINE ADVENTURE', x: 24.03, z: 21.04, y: -5.5, yaw: Math.PI },
   { slug: 'swirls', title: 'swirls', x: -2.19, z: 19.29, y: 6, yaw: -Math.PI },
-  { slug: 'minimaze', title: 'MiniMaze', x: -18.4, z: 20.5, y: 12, yaw: Math.PI },
-  { slug: 'geometry_pong', title: 'Geometry Pong', x: 24.3, z: -18.6, y: 12, yaw: -Math.PI / 2 },
-  { slug: 'heist', title: 'HEIST', x: -19.15, z: -4.4, y: 11, yaw: Math.PI / 2 },
-  { slug: 'starswing', title: 'Starswing', x: 24.3, z: -.8, y: 13, yaw: -Math.PI / 2 },
-  { slug: 'sugarflip', title: 'Sugarflip', x: -3.0, z: -19.4, y: 12, yaw: 0 },
-  { slug: 'ordhagen', title: 'Ordhagen', x: -18.0, z: -21.0, y: 12.5, yaw: 0 },
+  { slug: 'minimaze', title: 'MiniMaze', x: -18.4, z: 20.5, y: 2.5, yaw: Math.PI },
+  { slug: 'geometry_pong', title: 'Geometry Pong', x: 24.3, z: -18.6, y: 4, yaw: -Math.PI / 2 },
+  { slug: 'heist', title: 'HEIST', x: -16.15, z: -22.4, y: 3, yaw: Math.PI / 2 },
+  { slug: 'starswing', title: 'Starswing', x: 24.3, z: -0.8, y: 3, yaw: -Math.PI / 2 },
+  { slug: 'sugarflip', title: 'Sugarflip', x: -3, z: -19.4, y: 2.5, yaw: 0 },
+  { slug: 'ordhagen', title: 'Ordhagen', x: -18.5, z: -3, y: 3.5, yaw: 0 },
 ];
 
 /**
@@ -239,6 +241,7 @@ export async function createDispensers(scene, shadows, games = new Map()) {
     } else {
       plainDispenser(root, scene, shadows);
     }
+    assignZone(root, zoneOf(PLACEMENT[spec.slug]));
 
     const stand = {
       x: spec.x + Math.sin(spec.yaw) * STEP,
@@ -252,7 +255,7 @@ export async function createDispensers(scene, shadows, games = new Map()) {
         { ...BOX, top: spec.y + TALL },
       ),
       inReach(p) {
-        return Math.abs(p.y - spec.y) < .3 && Math.hypot(p.x - stand.x, p.z - stand.z) < REACH;
+        return zoneOf(PLACEMENT[spec.slug]) === currentZone() && Math.abs(p.y - spec.y) < .3 && Math.hypot(p.x - stand.x, p.z - stand.z) < REACH;
       },
       /** Press the button, swing the flap in, slide a cartridge into the tray. */
       dispense() { work(parts, true); },

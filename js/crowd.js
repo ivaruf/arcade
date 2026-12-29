@@ -39,10 +39,12 @@ const UNIT = 500; // positions to 2 mm, +-65 m: the sky is 36 by 45
 const AGE = 25; // how old news is, in steps of this many ms: up to 6 s, and nothing older than 5 is passed on
 const HOPS = 5;
 
-const FLY = 1, GROUND = 2, SIT = 4, BUSY = 8;
+const FLY = 1, GROUND = 2, SIT = 4, BUSY = 8, ZONE = 4; // the zone is a number 0-7 from bit 4; 0 is common ground, and what older builds send
 
 const number = (v) => Number.isInteger(v) && v > 0 && v <= 0xffffffff;
-const far2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
+/** Zones share coordinates, so somebody in another one is not near however close the numbers are. */
+const APART = 1e4;
+const far2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 + (a.zone && b.zone && a.zone !== b.zone ? APART : 0);
 
 function write(view, at, id, t, age, s, rev) {
   const pos = (v) => Math.max(-32767, Math.min(32767, Math.round(v * UNIT)));
@@ -53,7 +55,7 @@ function write(view, at, id, t, age, s, rev) {
   view.setInt16(at + 11, pos(s.y));
   view.setInt16(at + 13, pos(s.z));
   view.setUint8(at + 15, Math.round((s.yaw / (Math.PI * 2)) * 256) & 255);
-  view.setUint8(at + 16, (s.fly ? FLY : 0) | (s.ground ? GROUND : 0) | (s.sit ? SIT : 0) | (s.busy ? BUSY : 0));
+  view.setUint8(at + 16, (s.fly ? FLY : 0) | (s.ground ? GROUND : 0) | (s.sit ? SIT : 0) | (s.busy ? BUSY : 0) | ((s.zone ?? 0) << ZONE));
   view.setUint16(at + 17, rev & 0xffff);
 }
 
@@ -63,7 +65,7 @@ function read(view, at) {
     id: view.getUint32(at), t: view.getUint32(at + 4), age: view.getUint8(at + 8) * AGE,
     x: view.getInt16(at + 9) / UNIT, y: view.getInt16(at + 11) / UNIT, z: view.getInt16(at + 13) / UNIT,
     yaw: (view.getUint8(at + 15) / 256) * Math.PI * 2,
-    fly: !!(flags & FLY), ground: !!(flags & GROUND), sit: !!(flags & SIT), busy: !!(flags & BUSY),
+    fly: !!(flags & FLY), ground: !!(flags & GROUND), sit: !!(flags & SIT), busy: !!(flags & BUSY), zone: (flags >> ZONE) & 7,
     rev: view.getUint16(at + 17),
   };
 }
@@ -92,7 +94,7 @@ function readLook(name, worn) {
 
 /**
  * id      this visit's number, not a person: a new one every time
- * me()    { x, y, z, yaw, fly, ground, sit, busy }
+ * me()    { x, y, z, yaw, fly, ground, sit, busy, zone }
  * look    { name, worn: [accessory ids] }
  * dial(id)  start connecting; opened() or failed() is called later
  * elsewhere(to, from, sig)  paperwork for somebody no neighbour knows of; true if it found a way
@@ -129,7 +131,7 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
     f.t = rec.t;
     f.rev = rec.rev;
     f.fresh = at - rec.age;
-    Object.assign(f, { x: rec.x, y: rec.y, z: rec.z, yaw: rec.yaw, fly: rec.fly, ground: rec.ground, sit: rec.sit, busy: rec.busy });
+    Object.assign(f, { x: rec.x, y: rec.y, z: rec.z, yaw: rec.yaw, fly: rec.fly, ground: rec.ground, sit: rec.sit, busy: rec.busy, zone: rec.zone });
     // Their clock against ours: the quickest packet so far had the least delay in it, and the slow leak lets a
     // clock that drifts, or a line that got longer for good, be believed after a while.
     f.offset = Math.min(f.offset + 1, f.fresh - rec.t);

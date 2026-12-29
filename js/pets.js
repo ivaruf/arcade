@@ -160,7 +160,7 @@ function roundedPetBox(scene,name,parent,mat,pos,size,exponent=.35,segments=20) 
 
 function station(scene) {
   const B = BABYLON, root = new B.TransformNode('Pet companion machine', scene);
-  root.position.set(4.9,0,2.3); root.rotation.y = -Math.PI/2;
+  root.position.set(4.9,0,1.7); root.rotation.y = -Math.PI/2;
   const teal=material(scene,'Pet enamel','#25465b'), brass=material(scene,'Pet brass','#d6ae6d',.35);
   const dark=material(scene,'Pet recess','#132a38'), mint=material(scene,'Pet buttons','#70d9bb');
   function box(name,w,h,d,x,y,z,mat) {
@@ -204,8 +204,8 @@ function station(scene) {
   // enough to see them breathe (see createPets' animate): freeze the lot.
   // (mergeStatic hands its meshes back unparented, hence the two lists.)
   for(const m of [...cabinet,...root.getChildMeshes(false)]) m.freezeWorldMatrix();
-  return { displays, alive:[...alive], cabinet, blocker:{x:4.9,z:2.3,hx:.7,hz:1.1,base:0,top:2.7},
-    inReach(p){return Math.abs(p.y)<.3 && Math.hypot(p.x-3.3,p.z-2.3)<1.2;} };
+  return { displays, alive:[...alive], cabinet, blocker:{x:4.9,z:1.7,hx:.7,hz:1.1,base:0,top:2.7},
+    inReach(p){return Math.abs(p.y)<.3 && Math.hypot(p.x-3.3,p.z-1.7)<1.2;} };
 }
 
 /** Keep the companion clear of solid props; it never becomes a player collider. */
@@ -238,7 +238,7 @@ export function createPets(scene) {
     if(!followers[id]){followers[id]=creature(scene,id,true);followers[id].root.setEnabled(false);}
     return followers[id];
   };
-  const centre=new BABYLON.Vector3(4.9,1.3,2.3);
+  const centre=new BABYLON.Vector3(4.9,1.3,1.7);
   let displaysLive=false;
   /** Wake the machine's pets when the camera can see them, and freeze them
    *  when it cannot: a frozen mesh skips its world matrix every frame. */
@@ -281,6 +281,8 @@ export function createPets(scene) {
       catch(error){stopPreview();console.warn('[pets] Preview unavailable',error);}
       choices.find(b=>b.dataset.pet===(selected || '')).focus();
     },
+    /** Bring the follower along when the player crosses to another zone (gates.js). */
+    carry(move){if(selected)move(followers[selected].root.position);},
     animate(dt,t,player,state,groundAt,blockers){
       const live=displaysInView();
       if(live!==displaysLive){

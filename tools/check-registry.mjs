@@ -66,6 +66,45 @@ for (const game of config.games) {
   for (const key of Object.keys(nb)) assert.ok(['tagline', 'description'].includes(key), `${game.slug}: nb.${key} is not a field anything reads`);
   norwegian++;
 }
+// Zones: every game stands in exactly one, none is overfull, no two islands of
+// one zone share a place, and a game says what it is played with in words we know.
+globalThis.document ??= { documentElement: {}, addEventListener() {}, querySelectorAll: () => [] };
+const { PLATFORMS, GATES, SEAM, LANDING, fromGate, platformAt, setZone, ZONES, MAX_PER_ZONE, PLACEMENT, SLOTS, BEACONS, zoneOf } = await import('../js/room.js');
+const words = await readFile(new URL('../js/i18n.js', import.meta.url), 'utf8');
+const perZone = Object.fromEntries(ZONES.map((zone) => [zone, []]));
+for (const game of config.games) {
+  const slug = typeof game === 'string' ? game : game.slug;
+  const id = PLACEMENT[slug];
+  assert.ok(SLOTS[id]?.length && BEACONS[id], `${slug} has a standing and a name board`);
+  assert.ok(perZone[zoneOf(id)], `${slug}'s island is in a zone`);
+  perZone[zoneOf(id)].push(slug);
+  for (const mode of game.modes ?? []) assert.ok(['online', 'screen'].includes(mode), `${slug}: ${mode} is a mode`);
+}
+for (const zone of ZONES) {
+  assert.ok(perZone[zone].length <= MAX_PER_ZONE, `${zone} is full: make room before adding to it`);
+  assert.equal(words.split(`'zone.${zone}':`).length, 3, `${zone} has a name in both languages`);
+}
+const cross = (a, b) => a[0] < b[1] && b[0] < a[1];
+for (const a of PLATFORMS) for (const b of PLATFORMS) {
+  // The bridges touch what they join, which is the point of them.
+  if (a.id >= b.id || a.bridge || b.bridge || !(a.zone === b.zone || !a.zone || !b.zone)) continue;
+  assert.ok(!(cross(a.x, b.x) && cross(a.z, b.z) && Math.abs(a.y - b.y) < 7), `${a.id} and ${b.id} would run into each other`);
+}
+// A bridge is walkable from the one gate to the seam, and from there to the other.
+for (const [zone, { main, home }] of Object.entries(GATES)) {
+  for (const [gate, where, way] of [[main, 'together', 1], [home, zone, -1]]) {
+    setZone(where);
+    for (let d = -0.4; d <= SEAM + 1; d += 0.05) for (const side of [-0.6, 0, 0.6]) {
+      const x = gate.x + Math.sin(gate.yaw) * d * way + Math.cos(gate.yaw) * side;
+      const z = gate.z + Math.cos(gate.yaw) * d * way - Math.sin(gate.yaw) * side;
+      assert.ok(platformAt(x, z, 0)?.y === 0, `${zone}: a hole in the ${where} bridge ${d.toFixed(2)} m out`);
+      const seen = fromGate(gate, x, z);
+      assert.ok(Math.abs(seen.out - d * way) < 1e-9 && Math.abs(seen.side - side) < 1e-9, 'fromGate undoes it');
+    }
+  }
+  assert.ok(Math.hypot(home.x, home.z) < LANDING, `${zone}'s portal home stands on its landing`);
+}
+console.log(ZONES.map((zone) => `${zone}: ${perZone[zone].join(', ')}`).join('\n'));
 console.log('Registry artwork and launch URLs pass with reachable and missing manifests.');
 console.log(`${norwegian} of ${config.games.length} machines carry a Norwegian tagline.`);
 console.log(`The worker preloads every island room.js asks for (${asked.join(', ')}).`);

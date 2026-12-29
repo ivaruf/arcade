@@ -181,15 +181,15 @@ export async function createFolk(scene, shadows, names) {
 
   return {
     get count() { return shown.size; },
-    /** crowd: crowd.js's, or null when nobody is being met. labels: whether names may show. */
-    animate(crowd, t, dt, labels) {
+    /** crowd: crowd.js's, or null when nobody is being met. labels: whether names may show. zone: the number of the one showing; only its people and those on common ground are drawn. */
+    animate(crowd, t, dt, labels, zone) {
       if (crowd !== crowdWas) { for (const [id, g] of shown) letGo(id, g); crowdWas = crowd; sorted = -1; }
       if (!crowd) { for (const tag of tags) tag.el.hidden = true; return; }
       const now = performance.now();
       // Who is nearest changes slowly; asking twice a second is plenty.
       if (now - sorted > 500) {
         sorted = now;
-        list = crowd.near().slice(0, drawn());
+        list = crowd.near().filter((f) => !f.zone || f.zone === zone).slice(0, drawn());
         const keep = new Set(list.map((f) => f.id));
         for (const [id, g] of shown) if (!keep.has(id)) letGo(id, g);
       }

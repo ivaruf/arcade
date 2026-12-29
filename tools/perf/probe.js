@@ -90,25 +90,27 @@
   };
 
   // --- the fixed views ----------------------------------------------------
-  // Three keep the exact cameras PERFORMANCE.md's baseline was taken from, so
-  // those rows stay comparable across the whole push. The rest are generated
+  // One keeps the exact camera PERFORMANCE.md's baseline was taken from, so
+  // that row stays comparable across the whole push. The rest are generated
   // the same way from room.js's PLATFORMS: 13.5 m out from the island toward
   // the welcome cloud, 6 m up, looking at the deck — roughly how you see an
   // island as you fly in to it.
   const LEGACY = {
     neonfox: [[-9, 9, -8], [-19, 3.5, -18]],
-    minimaze: [[-9, 17, 9], [-19, 12.5, 18]],
-    zoodoku: [[10, 12, 9], [20, 7, 18]],
   };
   async function views() {
     const a = Math.PI / 2, b = 1.25, r = 6.4; // main.js's title framing, held still
     const out = [{ n: 'title', pos: [r * Math.cos(a) * Math.sin(b), 1.7 + r * Math.cos(b), r * Math.sin(a) * Math.sin(b)], tgt: [0, 1.7, 0] }];
     let platforms = [];
+    let zones = [];
+    let gates = {};
     let spawn = { x: 0, y: 0, z: 2.6 };
     try {
       // Same URL main.js imported, so the same module instance: no second world.
       const room = await import(new URL('js/room.js', location.href).href);
       platforms = room.PLATFORMS || [];
+      zones = room.ZONES || [];
+      gates = room.GATES || {};
       spawn = room.SPAWN || spawn;
     } catch (e) {
       log('ERROR could not read PLATFORMS from js/room.js: ' + e);
@@ -117,13 +119,21 @@
     // The sun leans toward -x/+z, so the camera stands off the other way.
     out.push({ n: 'gopher', pos: [spawn.x + 1.1, spawn.y + 1.2, spawn.z + 2.2], tgt: [spawn.x - 0.3, spawn.y + 0.15, spawn.z + 0.5] });
     for (const p of platforms) {
-      if (p.id === 'welcome' || p.id === 'mine_bridge') continue;
-      if (LEGACY[p.id]) { out.push({ n: p.id, pos: LEGACY[p.id][0], tgt: LEGACY[p.id][1] }); continue; }
+      if (p.id === 'welcome' || p.id === 'mine_bridge' || p.bridge) continue;
+      if (LEGACY[p.id]) { out.push({ n: p.id, zone: p.zone, pos: LEGACY[p.id][0], tgt: LEGACY[p.id][1] }); continue; }
+      if (p.round) { // a landing, from over the bridge you come in by
+        const { x, z } = gates[p.zone].home;
+        out.push({ n: p.id, zone: p.zone, pos: [x * 1.9, 4.2, z * 1.9], tgt: [-x * 0.2, 0.6, -z * 0.2] });
+        continue;
+      }
       const cx = (p.x[0] + p.x[1]) / 2, cz = (p.z[0] + p.z[1]) / 2;
       const d = Math.hypot(cx, cz) || 1;
-      out.push({ n: p.id, pos: [cx - (cx / d) * 13.5, p.y + 6, cz - (cz / d) * 13.5], tgt: [cx, p.y + 1.5, cz] });
+      out.push({ n: p.id, zone: p.zone, pos: [cx - (cx / d) * 13.5, p.y + 6, cz - (cz / d) * 13.5], tgt: [cx, p.y + 1.5, cz] });
     }
     out.push({ n: 'overview', pos: [0, 30, -40], tgt: [0, 2, 0] });
+    // The gates as you arrive, and each zone from above the welcome cloud.
+    out.push({ n: 'gates', pos: [0, 2.6, 5.2], tgt: [0, 1.3, -4] });
+    for (const zone of zones) out.push({ n: `zone-${zone}`, zone, pos: [0, 34, -34], tgt: [0, 2, 2] });
     return only.length ? out.filter((v) => only.includes(v.n)) : out;
   }
 
@@ -215,6 +225,18 @@
     for (let i = 0; i < n; i++) log(`SHOT ${name} ${i + 1}/${n} ${b64.slice(i * size, (i + 1) * size)}`);
   }
 
+  /** The sky of the zone a view is in, as main.js showZone would have it; the first one if it names none. */
+  async function show(scene, cam, zone) {
+    const room = await import(new URL('js/room.js', location.href).href);
+    if (!room.setZone) return; // a baseline from before the zones
+    room.setZone(zone || room.ZONES[0]);
+    const { air, hemi } = room.ZONE_LOOK[room.currentZone()];
+    cam.layerMask = room.cameraMask(room.currentZone());
+    scene.fogColor = BABYLON.Color3.FromArray(air);
+    scene.clearColor = new BABYLON.Color4(...air, 1);
+    scene.getLightByName('hemi').diffuse = BABYLON.Color3.FromArray(hemi);
+  }
+
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function main(engine) {
@@ -233,6 +255,7 @@
     for (const v of await views()) {
       cam.position.set(...v.pos);
       cam.setTarget(new BABYLON.Vector3(...v.tgt));
+      await show(scene, cam, v.zone);
       await wait(1200); // let anything that streams or compiles on first sight settle
       const res = await measure(scene, inst, measureMs);
       log('VIEW ' + v.n + ' ' + JSON.stringify(res));
