@@ -35,7 +35,7 @@ HALF, RISE = .85, 1.1
 START, END, WIDE = .4, 8.3, .85
 LANDING = 5.6
 ISLAND = 7.6
-MAIN = {'action': (3.96, -5.65, 145), 'calm': (-3.96, -5.65, 215), 'archive': (-6.9, 0, 270)}
+MAIN = {'action': (3.96, -5.65, 145), 'calm': (-3.96, -5.65, 215), 'archive': (-6.48, 2.36, 290)}
 HEADING = {'action': 202, 'calm': -21, 'archive': 67, 'island': 0}
 
 L = linear
@@ -714,8 +714,8 @@ def main_island():
     white = L('#f3f1e8')
     for k, (x, z, r) in enumerate(((-.72, .18, .5), (0, -.12, .72), (.76, .14, .54), (-.3, .3, .42), (.36, .32, .42))):
         flat([(x + math.sin(i / 18 * TAU) * r, z + math.cos(i / 18 * TAU) * r) for i in range(18)], .006 + k * .003, white, 'cloth')
-    # the way to each portal, in its own colour
-    for theme, hexes in (('action', ('#d9683a', '#e58a4c')), ('calm', ('#6fae6d', '#8cc487')), ('archive', ('#b98f45', '#d0aa5f'))):
+    # the way to each portal, in its own colour; the archive has none, it is for whoever goes looking
+    for theme, hexes in (('action', ('#d9683a', '#e58a4c')), ('calm', ('#6fae6d', '#8cc487'))):
         x, z, yaw = MAIN[theme]
         o = At(0, 0, 0, math.radians(yaw))
         far = math.hypot(x, z) - .55
@@ -729,7 +729,7 @@ def main_island():
         a = math.radians(deg)
         return math.sin(a) * r, math.cos(a) * r, a
     # beds along the edge where nothing else stands, low enough to see over
-    for mid, half in ((180, 15), (118, 9), (242, 9), (302, 15), (58, 9)):
+    for mid, half in ((180, 15), (118, 9), (242, 9), (265, 8), (58, 9)):
         if mid == 180:
             continue  # the newest game's place
         n = max(3, round(half / 2.2))

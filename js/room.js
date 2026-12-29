@@ -130,8 +130,8 @@ const homeGate = (degrees) => ({ x: -Math.sin(turn(degrees)) * (LANDING - 0.5), 
 export const GATES = {
   action: { main: { x: 3.96, z: -5.65, yaw: turn(145) }, home: homeGate(202) },
   calm: { main: { x: -3.96, z: -5.65, yaw: turn(215) }, home: homeGate(-21) },
-  // To the side: there when you look for it, not front and centre.
-  archive: { main: { x: -6.9, z: 0, yaw: turn(270) }, home: homeGate(67) },
+  // Behind you as you arrive, by the bench: there when you look for it.
+  archive: { main: { x: -6.48, z: 2.36, yaw: turn(290) }, home: homeGate(67) },
 };
 
 /** Where a point lies seen from a gate: metres `out` along the way you walk through it, and `side`ways. */
@@ -778,7 +778,7 @@ export const ISLAND_MODELS = [
     // portals. The cloud-world's own, square and half the size, goes.
     id: 'welcome',
     zone: 'together',
-    file: 'main-island.glb?v=1',
+    file: 'main-island.glb?v=2',
     replaces: ['Welcome '],
     blockers: [
       { zone: 'together', x: 6.73, z: -2.62, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
@@ -789,13 +789,10 @@ export const ISLAND_MODELS = [
       { zone: 'together', x: -6.24, z: -3.64, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
       { zone: 'together', x: -6.5, z: -3.14, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
       { zone: 'together', x: -6.73, z: -2.62, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -6.82, z: 2.37, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -6.62, z: 2.87, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -6.39, z: 3.36, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -6.12, z: 3.83, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -5.82, z: 4.27, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -5.48, z: 4.7, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
-      { zone: 'together', x: -5.12, z: 5.09, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -7.09, z: -1.38, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -7.17, z: -0.88, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -7.21, z: -0.38, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
+      { zone: 'together', x: -7.22, z: 0.13, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
       { zone: 'together', x: 5.63, z: 4.52, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
       { zone: 'together', x: 5.97, z: 4.06, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
       { zone: 'together', x: 6.27, z: 3.58, hx: 0.3, hz: 0.3, top: 0.3, base: 0 },
@@ -815,7 +812,7 @@ export const ISLAND_MODELS = [
     // the names and the light, and thins the cloud.
     id: 'portals',
     zone: 'together',
-    file: 'portals.glb?v=1',
+    file: 'portals.glb?v=2',
     replaces: [],
     dynamic: /^Cloud bank/,
     blockers: [],
