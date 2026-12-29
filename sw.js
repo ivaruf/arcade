@@ -83,6 +83,7 @@ const SHELL_FILES = [
   './js/names.js',
   './js/crowd.js',
   './js/meet.js',
+  './js/door.js',
   './js/folk.js',
   './js/customization.js',
   './js/wardrobe.js',

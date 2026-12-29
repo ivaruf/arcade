@@ -1,4 +1,6 @@
 /*
+ * NOT USED AND NOT DEPLOYED: the arcade meets through the public broker (js/door.js).
+ *
  * worker.js — the arcade's matchmaker: it stands at the door and introduces.
  *
  * A newcomer opens a socket, is told the numbers of a few who are already in,

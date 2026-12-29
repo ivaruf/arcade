@@ -39,19 +39,31 @@ function world({ seed, loss = 0.02, spread = 30, caps = () => 8 }) {
     g.trail = [];
     g.crowd = createCrowd({
       id, me: at, look: { name: `Gopher ${id % 1000}`, worn: [] }, cap: caps(id), want: caps(id) < 8 ? 8 : 24, now: () => time, rand,
-      onSignal: (from) => answer(g, from),
-      // The call goes through people we know, or by way of the door; then a second of paperwork.
-      dial: (to) => { stat.dials++; if (!g.crowd.signal(to, 'offer')) { stat.door++; later(60, () => all.get(to) && answer(all.get(to), id)); } },
+      onSignal: (from, sig) => hear(g, from, sig),
+      // js/door.js: a newcomer's paperwork goes by way of the doorkeeper for its first twenty seconds, and back.
+      elsewhere(to, from, sig) {
+        const guest = all.get(to), pipe = guest?.pipe === g && time < guest.until;
+        if (pipe) return stat.door++, later(60, () => hear(guest, from, sig)), true;
+        if (from !== id || !g.pipe || g.pipe.gone || time > g.until) return false;
+        const k = g.pipe;
+        return stat.door++, later(60, () => (to === k.id ? hear(k, id, sig) : k.crowd.pass(to, id, sig))), true;
+      },
+      dial: (to) => { stat.dials++; g.crowd.signal(to, 'offer'); },
     });
-    const others = [...all.keys()].filter((k) => !all.get(k).gone);
-    g.crowd.met(others.sort(() => rand() - 0.5).slice(0, 6));
     all.set(id, g);
+    g.until = time + 20000;
+    const keeper = g.pipe = [...all.values()].find((o) => o !== g && !o.gone);
+    if (keeper) g.crowd.met([keeper.id, ...[...keeper.crowd.links.keys()].sort(() => rand() - 0.5).slice(0, 7)]);
     return g;
   }
-  function answer(b, from) {
+  function hear(g, from, sig) {
+    if (g.gone) return;
+    if (sig === 'no') return g.crowd.failed(from);
+    if (sig === 'answer') return connect(all.get(from), g.id);
+    if (!g.crowd.links.has(from)) g.crowd.signal(from, g.crowd.room() ? 'answer' : 'no');
+  }
+  function connect(b, from) {
     const a = all.get(from);
-    if (!a || a.gone || b.gone || b.crowd.links.has(from)) return;
-    if (!b.crowd.room()) return later(60, () => a.crowd.failed(b.id)); // meet.js answers "no" too
     later(400, () => {
       if (a.gone || b.gone || b.crowd.links.has(a.id) || a.crowd.links.has(b.id)) return;
       const pipe = { open: true }, end = (me, them) => ({
@@ -162,32 +174,26 @@ for (const [n, seed] of [[2, 1], [5, 2], [30, 3], [100, 4]]) {
   assert.ok(b.crowd.links.has(1));
 }
 
-// ---- the matchmaker, over real sockets on this machine
+// ---- our own broker speaks the public one's language, over real sockets on this machine
 {
   const { server, open, port } = await serve({ port: 0 });
-  const knock = (id, origin = 'http://localhost:7777') => new Promise((done) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/?id=${id}`, { headers: { Origin: origin } }), c = { ws, got: [], code: 0 };
-    ws.onmessage = (e) => { c.got.push(e.data === 'pong' ? 'pong' : JSON.parse(e.data)); done(c); };
-    ws.onclose = (e) => { c.code = e.code; done(c); };
-    ws.onerror = () => { c.code ||= 1006; done(c); };
+  const knock = (name, token, origin = 'http://localhost:7777') => new Promise((done) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/peerjs?key=peerjs&id=${name}&token=${token}`, { headers: { Origin: origin } }), c = { ws, got: [] };
+    ws.onmessage = (e) => { c.got.push(JSON.parse(e.data)); done(c); };
+    ws.onclose = ws.onerror = () => { c.shut = true; done(c); };
   });
   const rest = () => new Promise((r) => setTimeout(r, 60));
-  const a = await knock(1), b = await knock(2);
-  assert.deepEqual([a.got[0], b.got[0]], [{ in: [] }, { in: [1] }]);
-  assert.equal((await knock(2)).code, 4009, 'a number in use');
-  assert.ok((await knock(3, 'https://elsewhere.example')).code, 'another site');
-  b.ws.send(JSON.stringify({ to: 1, from: 99, sig: { k: 'offer', sdp: 'x'.repeat(3000) } }));
-  b.ws.send('ping');
+  const a = await knock('a', 1), b = await knock('b', 2);
+  assert.equal(a.got[0].type, 'OPEN');
+  assert.equal((await knock('a', 3)).got[0].type, 'ID-TAKEN');
+  assert.ok((await knock('c', 4, 'https://elsewhere.example')).shut, 'another site');
+  b.ws.send('{"type":"HEARTBEAT"}');
+  b.ws.send(JSON.stringify({ type: 'OFFER', dst: 'a', src: 'z', payload: 'x'.repeat(3000) }));
   await rest();
-  assert.equal(a.got[1].from, 2, 'stamped with the real sender');
-  assert.equal(a.got[1].sig.sdp.length, 3000);
-  assert.equal(b.got.at(-1), 'pong');
-  for (let i = 0; i < 100; i++) b.ws.send('{"more":1}');
-  await rest();
-  assert.equal(b.code, 4029, 'too fast');
-  assert.equal(open.size, 1);
+  assert.equal(a.got[1].src, 'b', 'stamped with the real sender');
+  assert.equal(a.got[1].payload.length, 3000);
   a.ws.close(); await rest();
-  assert.equal(open.size, 0);
+  assert.deepEqual([...open.keys()], ['b'], 'a name is free once its holder has gone');
   server.close();
 }
 console.log('crowd ok');

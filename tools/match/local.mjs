@@ -1,17 +1,30 @@
 /*
- * local.mjs — our own matchmaker, for tests: worker.js's Door behind a small
- * WebSocket server, so what is tested is what would be deployed. No packages.
+ * local.mjs — a broker of our own, for tests: the part of PeerJS's server that
+ * js/door.js uses, so that what is tested is the code that runs live and the
+ * public one is left in peace. No packages.
  *
  *   node tools/match/local.mjs [port] [address]     8795; this machine, and that address too
  */
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { Door } from './worker.js';
 
 export function serve({ port = 8795, host = '127.0.0.1' } = {}) {
-  const open = new Set();
-  const door = new Door({ getWebSockets: () => [...open] });
+  const open = new Map(); // name -> { ws, token }
+  function enter(ws, name, token) {
+    const had = open.get(name);
+    if (had && had.token !== token) { ws.send('{"type":"ID-TAKEN","payload":{"msg":"ID is taken"}}'); return ws.close(); }
+    open.set(ws.name = name, { ws, token });
+    ws.send('{"type":"OPEN"}');
+  }
+  function hear(ws, text) {
+    const m = JSON.parse(text);
+    if (!m.dst) return; // a heartbeat
+    const to = open.get(m.dst);
+    if (to) to.ws.send(JSON.stringify({ ...m, src: ws.name }));
+    // The real one keeps it five seconds in case the name turns up.
+    else if (m.type === 'OFFER') setTimeout(() => ws.send(JSON.stringify({ type: 'EXPIRE', src: m.dst, dst: ws.name })), 5000).unref();
+  }
   const server = http.createServer((_, res) => res.writeHead(426).end());
   const upgrade = (req, socket) => {
     // Any page this machine or the tailnet serves on 7777, and nothing on the public web.
@@ -22,14 +35,13 @@ export function serve({ port = 8795, host = '127.0.0.1' } = {}) {
       const n = body.length, head = n < 126 ? Buffer.from([0x80 | op, n]) : Buffer.from([0x80 | op, 126, n >> 8, n & 255]);
       if (socket.writable) socket.write(Buffer.concat([head, body]));
     };
-    let note = null, held = Buffer.alloc(0);
+    let held = Buffer.alloc(0);
     const ws = {
       send: (s) => frame(1, Buffer.from(s)),
-      close: (code = 1000) => { open.delete(ws); frame(8, Buffer.from([code >> 8, code & 255])); socket.end(); },
-      serializeAttachment: (v) => { note = v; },
-      deserializeAttachment: () => note,
+      close: () => { leave(); frame(8, Buffer.from([3, 232])); socket.end(); },
     };
-    const gone = () => { open.delete(ws); socket.destroy(); };
+    const leave = () => { if (open.get(ws.name)?.ws === ws) open.delete(ws.name); };
+    const gone = () => { leave(); socket.destroy(); };
     socket.on('close', gone).on('error', gone).on('data', (chunk) => {
       held = Buffer.concat([held, chunk]);
       for (;;) {
@@ -43,13 +55,11 @@ export function serve({ port = 8795, host = '127.0.0.1' } = {}) {
         held = held.subarray(at + 4 + n);
         if (op === 8) return ws.close();
         if (op !== 1) continue;
-        const text = body.toString();
-        if (text === 'ping') ws.send('pong');
-        else door.webSocketMessage(ws, text);
+        try { hear(ws, body.toString()); } catch { return gone(); }
       }
     });
-    open.add(ws);
-    door.enter(ws, Number(new URL(req.url, 'http://x').searchParams.get('id')));
+    const q = new URL(req.url, 'http://x').searchParams;
+    enter(ws, q.get('id') ?? '', q.get('token'));
   };
   server.on('upgrade', upgrade);
   return new Promise((r) => server.listen(port, host, () => r({ server, open, upgrade, port: server.address().port })));

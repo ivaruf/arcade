@@ -1,30 +1,31 @@
 /**
  * meet.js — going in with others: the browser's half of crowd.js.
  *
- * Nothing here runs until the player presses the button for it. Then:
+ * Nothing here runs until the player goes in with the switch on. Then:
  *
- *   1. a socket to the matchmaker (tools/match/worker.js) for the numbers of a
- *      few who are already inside;
+ *   1. a knock on the door (door.js) for the numbers of a few who are inside;
  *   2. a direct connection to each neighbour, two lanes on it: `fast` may lose
  *      a packet and never waits for one, `sure` carries names and goodbyes;
  *   3. everything after that goes between the browsers.
  *
  * The trade, stated plainly (hub CLAUDE.md §1): neighbours' browsers learn each
  * other's internet addresses, as in the hub's networked games, which is why
- * this is a button and not the default. The matchmaker sees the address of
- * whoever knocks. Cloudflare's relay is offered beside the direct way, as in
- * the games, and WebRTC only uses it when nothing else connects.
+ * the welcome card says so above the button. Cloudflare's relay is offered
+ * beside the direct way, as in the games, and WebRTC only uses it when nothing
+ * else connects.
  *
- * If the matchmaker cannot be reached the player is alone in the arcade, which
- * is the arcade as it always was, and we knock again now and then.
+ * If the broker cannot be reached the player is alone in the arcade, which is
+ * the arcade as it always was, and we knock again now and then.
  */
 import { createCrowd, MOVE_MS } from './crowd.js';
+import { createDoor } from './door.js';
 
 const LIVE = /^(gophercloud\.games|ivaruf\.github\.io)$/.test(location.hostname);
-/** Live: not deployed yet. Anywhere else: our own, tools/match/local.mjs, on the machine that served the page. */
-const DOOR = LIVE ? 'wss://gopher-cloud-match.ivar-fredriksen.workers.dev' : `ws://${location.hostname}:8795`;
+/** Live, the public one. Anywhere else our own, tools/match/local.mjs, on the machine that served the page. */
+const BROKER = LIVE ? null : { host: location.hostname, port: 8795, path: '/', secure: false };
 const TURN_URL = 'https://gopher-cloud-turn.ivar-fredriksen.workers.dev';
 const STUN = { urls: ['stun:stun.l.google.com:19302'] };
+const ROUND_MS = 45000; // how often one of us, whoever it is, looks at the door again
 const HIDDEN_MS = 60000; // a tab put away for longer than this has left
 
 /** From neonfox/js/net/webrtc.js: the relay's hour-long pass, fetched only by somebody who is going in. */
@@ -44,7 +45,7 @@ async function ice() {
 
 /** me(), look: see crowd.js. onChange(status): 'off' | 'knocking' | 'in' | 'alone'. stay: for test gophers, which do not leave with their window */
 export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
-  let crowd = null, socket = null, timer = 0, retry = 0, wait = 0, hidden = 0, status = 'off', asked = 0;
+  let crowd = null, door = null, timer = 0, retry = 0, wait = 0, hidden = 0, status = 'off', asked = 0;
   const calls = new Map(); // id -> { pc, n, mine, early, batch }
 
   const say = (s) => {
@@ -54,8 +55,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
   };
 
   function post(to, sig) {
-    if (crowd?.signal(to, sig)) return;
-    if (socket?.readyState === 1) socket.send(JSON.stringify({ to, sig }));
+    crowd?.signal(to, sig);
   }
 
   /** `n` names one attempt, so a late candidate from an older one is not mistaken for this one's. */
@@ -76,6 +76,8 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     const over = () => {
       if (calls.get(id) === call) { calls.delete(id); crowd?.failed(id); }
       if (crowd?.links.get(id) === link) crowd.closed(id);
+      // The doorkeeper left. Whoever claims the name first has it; the rest find it taken and say hello.
+      if (link.keeper && link.why !== 'dropped') { link.keeper = false; setTimeout(knock, 500 + Math.random() * 3000); }
       pc.close();
     };
     const link = {
@@ -92,6 +94,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
       calls.delete(id);
       if (!crowd) return pc.close();
       crowd.opened(link, mine);
+      if (door.held) link.say({ door: 1 });
       if (LIVE) setTimeout(async () => { link.relay = await relayed(pc); }, 2500);
     };
     fast.onmessage = (e) => { if (e.data instanceof ArrayBuffer) crowd?.bytes(id, new Uint8Array(e.data)); };
@@ -99,7 +102,8 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
       if (typeof e.data !== 'string' || e.data.length > 20000) return;
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
-      crowd?.text(id, m);
+      if (m?.door) link.keeper = true;
+      else crowd?.text(id, m);
     };
     sure.onclose = over;
     let down = 0;
@@ -108,7 +112,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
       if (pc.connectionState === 'failed') over();
       else if (pc.connectionState === 'disconnected') down = setTimeout(over, 6000);
     };
-    // Candidates come in a flurry; sent together they are one message at the door rather than eight.
+    // Candidates come in a flurry; sent together they are one message to pass on rather than eight.
     pc.onicecandidate = (e) => {
       if (!e.candidate) return;
       if (!call.batch.length) setTimeout(() => post(id, { k: 'ice', n, c: call.batch.splice(0) }), 120);
@@ -155,26 +159,16 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     } catch { /* one neighbour's bad paperwork; the caller's own clock gives up on it */ }
   }
 
-  function knock() {
+  async function knock() {
     clearTimeout(retry);
-    if (!crowd) return;
-    let ws;
-    const again = () => {
-      if (socket !== ws || !crowd) return;
-      socket = null;
-      if (!crowd.links.size) say('alone');
-      wait = Math.min(60000, (wait || 2500) * 2);
-      retry = setTimeout(knock, wait);
-    };
-    try { ws = socket = new WebSocket(`${DOOR}/?id=${crowd.id}`); } catch { return again(); }
-    ws.onmessage = (e) => {
-      if (e.data === 'pong' || !crowd) return;
-      let m;
-      try { m = JSON.parse(e.data); } catch { return; }
-      if (Array.isArray(m.in)) { wait = 0; say('in'); crowd.met(m.in); }
-      else if (Number.isInteger(m.from)) take(m.from, m.sig);
-    };
-    ws.onclose = again;
+    const d = door;
+    if (!d || !crowd) return;
+    const ok = await d.knock();
+    if (door !== d) return;
+    if (ok) { wait = 0; return say('in'); }
+    if (!crowd.links.size) say('alone');
+    wait = Math.min(60000, (wait || 2500) * 2);
+    retry = setTimeout(knock, wait);
   }
 
   function tick() {
@@ -183,16 +177,22 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     const at = performance.now();
     // Rung for long enough. crowd.js gives up on its own calls at the same time; these are the ones we answered too.
     for (const [id, call] of calls) if (at - call.at > 12000) end(id);
-    if (at - asked < 25000) return;
+    if (at - asked < ROUND_MS) return;
     asked = at;
-    if (socket?.readyState !== 1) return;
-    // Alone, or nearly: somebody may have come since. Otherwise just hold the socket open.
-    socket.send(crowd.links.size < 2 ? '{"more":1}' : 'ping');
+    // The first door's keeper is where everybody comes. A later one's tries the earlier, somebody who knows nobody
+    // tries again, and out of all the rest one or so has a look: is it kept, and by somebody we know?
+    if (door.held !== 1 && (door.held || !crowd.links.size || Math.random() < 1 / crowd.folk.size)) knock();
   }
 
   function join() {
     if (crowd) return;
-    crowd = createCrowd({ id: crypto.getRandomValues(new Uint32Array(1))[0] || 1, me, look, cap, want, dial, onSignal: take });
+    crowd = createCrowd({ id: crypto.getRandomValues(new Uint32Array(1))[0] || 1, me, look, cap, want, dial, onSignal: take, elsewhere: (to, from, sig) => !!door?.send(to, from, sig) });
+    const c = crowd;
+    door = createDoor({
+      id: c.id, broker: BROKER, ice, take, met: c.met, pass: c.pass,
+      inside: (who) => [c.id, ...[...c.links.keys()].filter((k) => k !== who).sort(() => Math.random() - 0.5).slice(0, 7)],
+      kept() { for (const l of c.links.values()) l.say({ door: 1 }); },
+    });
     asked = performance.now();
     wait = 0;
     say('knocking');
@@ -208,8 +208,8 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     crowd = null;
     c.leave();
     for (const id of [...calls.keys()]) end(id);
-    socket?.close();
-    socket = null;
+    door.close();
+    door = null;
     say('off');
   }
 
@@ -228,6 +228,8 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     leave() { wanted = false; if (hidden === -1) hidden = 0; leave(); },
     get crowd() { return crowd; },
     get status() { return status; },
+    /** which door this device keeps, if any */
+    get door() { return door?.held ?? 0; },
   };
 }
 

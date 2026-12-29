@@ -465,14 +465,15 @@ about. There is no host, no vote and no limit on how many. Each device holds a c
 `js/folk.js` draws everybody with one gopher's worth of draw calls. With the switch off, nothing is sent.
 
 Connections are direct, so neighbours can see each other's IP address, and the card says so above the button. The
-hub's relay is used only where no direct way exists. The matchmaker, `tools/match/worker.js`, only introduces people.
-**It is not deployed**, so on the live site everybody would be alone.
+hub's relay is used only where no direct way exists. People find each other through the public PeerJS broker, as in the
+games: one visitor keeps the door there and introduces whoever comes, and a neighbour takes over when it leaves
+(`js/door.js`). `tools/match/worker.js` is a matchmaker of our own that was never deployed, and nothing uses it.
 
 To try it here, beside the usual server on 7777:
 
 ```sh
-node tools/match/local.mjs          # our own matchmaker; add "8795 <address>" to reach it from a phone
-node tools/check-crowd.mjs          # simulated crowds of 2 to 100, and the matchmaker's rules
+node tools/match/local.mjs          # a broker of our own, so tests stay off the public one; add "8795 <address>" to reach it from a phone
+node tools/check-crowd.mjs          # simulated crowds of 2 to 100, and our own broker
 ```
 
 `tools/match/gophers.html?n=5` is a page of make-believe visitors, all named TEST.

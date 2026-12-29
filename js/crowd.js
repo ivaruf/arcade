@@ -95,15 +95,17 @@ function readLook(name, worn) {
  * me()    { x, y, z, yaw, fly, ground, sit, busy }
  * look    { name, worn: [accessory ids] }
  * dial(id)  start connecting; opened() or failed() is called later
+ * elsewhere(to, from, sig)  paperwork for somebody no neighbour knows of; true if it found a way
  * cap     neighbours to hold; want  how many others to be told about at a time
  */
-export function createCrowd({ id, me, look, dial, onSignal = () => {}, cap = 8, want = 24, now = () => performance.now(), rand = Math.random }) {
+export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere = () => false, cap = 8, want = 24, now = () => performance.now(), rand = Math.random }) {
   const born = now();
   const links = new Map(); // id -> link
   const folk = new Map(); // id -> somebody we know of
   const dialling = new Map(); // id -> { at, long }
   const refused = new Map(); // id -> when to try again
   const doorstep = new Set(); // ids the matchmaker gave us
+  const back = new Map(); // id -> the neighbour whose way its paperwork came: somebody new is answered before word of them gets round
   let brief = true, rev = 1, tended = -Infinity, worded = -Infinity, swapped = -Infinity, moved = null;
 
   const clock = () => Math.max(1, Math.round(now() - born));
@@ -317,14 +319,16 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, cap = 8, 
       refused.set(from, now() + 4000);
       l.why = 'dropped';
     } else if (number(m.to) && number(m.from) && m.sig) {
+      if (back.size > 500) back.clear();
+      back.set(m.from, from);
       if (m.to === id) onSignal(m.from, m.sig);
       else if ((m.hops | 0) < HOPS) route(m.to, m.from, m.sig, (m.hops | 0) + 1, from);
     }
   }
 
   function route(to, from, sig, hops, not) {
-    const l = links.get(to) ?? links.get(folk.get(to)?.via);
-    if (!l || l.id === not) return false;
+    const l = links.get(to) ?? links.get(folk.get(to)?.via) ?? links.get(back.get(to));
+    if (!l || l.id === not) return elsewhere(to, from, sig);
     return l.say({ to, from, sig, hops });
   }
 
@@ -347,7 +351,14 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, cap = 8, 
   return {
     id, links, folk, pose, near, tick, bytes, text, failed, closed,
     /** the matchmaker's introductions */
-    met(ids) { for (const k of ids) if (number(k) && k !== id) doorstep.add(k); },
+    met(ids) {
+      const strangers = ids.filter((k) => number(k) && k !== id && !folk.has(k));
+      for (const k of strangers) doorstep.add(k);
+      // Two at once: that is how a newcomer gets in, and how two crowds that never heard of each other become one.
+      for (const k of strangers.slice(0, 2)) call(k);
+    },
+    /** a guest's paperwork, for somebody inside */
+    pass: (to, from, sig) => route(to, from, sig, 0),
     /** may this one connect to us? */
     room: () => links.size < cap + SPARE,
     /** link: { id, send(bytes), say(object) -> sent?, close() } */
