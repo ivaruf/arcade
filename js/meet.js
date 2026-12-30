@@ -25,6 +25,7 @@ const LIVE = /^(gophercloud\.games|ivaruf\.github\.io)$/.test(location.hostname)
 const BROKER = LIVE ? null : { host: location.hostname, port: 8795, path: '/', secure: false };
 const TURN_URL = 'https://gopher-cloud-turn.ivar-fredriksen.workers.dev';
 const STUN = { urls: ['stun:stun.l.google.com:19302'] };
+const ALONE_MS = 5000; // and how soon somebody with no neighbour does, twice as long each time
 const ROUND_MS = 45000; // how often one of us, whoever it is, looks at the door again
 const HIDDEN_MS = 60000; // a tab put away for longer than this has left
 
@@ -132,7 +133,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     try {
       await call.pc.setLocalDescription(await call.pc.createOffer());
       post(id, { k: 'offer', n, d: call.pc.localDescription.toJSON() });
-    } catch { end(id); crowd?.failed(id); }
+    } catch { if (calls.get(id) === call) { end(id); crowd?.failed(id); } } // a newer call to them is not ours to end
   }
 
   async function take(id, sig) {
@@ -165,19 +166,30 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
     if (!d || !crowd) return;
     const ok = await d.knock();
     if (door !== d) return;
-    if (ok) { wait = 0; return say('in'); }
+    if (ok) {
+      wait = 0;
+      if (!crowd.links.size) asked = performance.now(); // those we were told of get their time first
+      return say('in');
+    }
     if (!crowd.links.size) say('alone');
     wait = Math.min(60000, (wait || 2500) * 2);
     retry = setTimeout(knock, wait);
   }
 
+  let lonely = 0; // times asked since we last had a neighbour
   function tick() {
     if (!crowd) return;
     crowd.tick();
     const at = performance.now();
     // Rung for long enough. crowd.js gives up on its own calls at the same time; these are the ones we answered too.
     for (const [id, call] of calls) if (at - call.at > 12000) end(id);
-    if (at - asked < ROUND_MS) return;
+    // Inside, with nobody at all? Then ask again soon. Not while the first knock is out, nor after one that failed: that has its own clock.
+    const alone = status === 'in' && !crowd.links.size && !wait && door.held !== 1;
+    if (crowd.links.size) lonely = 0;
+    if (at - asked < (alone ? Math.min(ROUND_MS, ALONE_MS * 2 ** lonely) : ROUND_MS)) return;
+    if (alone) lonely++;
+    // Calls nobody has answered make room for those the door tells of now.
+    if (alone) for (const [id, call] of calls) if (call.mine && !call.pc?.remoteDescription && at - call.at > 4000) { end(id); crowd.failed(id); }
     asked = at;
     // The first door's keeper is where everybody comes. A later one's tries the earlier, somebody who knows nobody
     // tries again, and out of all the rest one or so has a look: is it kept, and by somebody we know?
@@ -186,7 +198,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
 
   function join() {
     if (crowd) return;
-    crowd = createCrowd({ id: crypto.getRandomValues(new Uint32Array(1))[0] || 1, me, look, cap, want, dial, onSignal: take, elsewhere: (to, from, sig) => !!door?.send(to, from, sig) });
+    crowd = createCrowd({ id: crypto.getRandomValues(new Uint32Array(1))[0] || 1, me, look, cap, want, dial, onSignal: take, atDoor: (to) => !!door?.guest(to), elsewhere: (to, from, sig) => !!door?.send(to, from, sig) });
     const c = crowd;
     door = createDoor({
       id: c.id, broker: BROKER, ice, take, met: c.met, pass: c.pass,
@@ -194,7 +206,7 @@ export function createMeeting({ me, look, cap, want, onChange, stay = false }) {
       kept() { for (const l of c.links.values()) l.say({ door: 1 }); },
     });
     asked = performance.now();
-    wait = 0;
+    wait = lonely = 0;
     say('knocking');
     knock();
     timer = setInterval(tick, MOVE_MS);

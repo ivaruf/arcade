@@ -98,9 +98,10 @@ function readLook(name, worn) {
  * look    { name, worn: [accessory ids] }
  * dial(id)  start connecting; opened() or failed() is called later
  * elsewhere(to, from, sig)  paperwork for somebody no neighbour knows of; true if it found a way
+ * atDoor(id)  is this one at our door now?
  * cap     neighbours to hold; want  how many others to be told about at a time
  */
-export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere = () => false, cap = 8, want = 24, now = () => performance.now(), rand = Math.random }) {
+export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere = () => false, atDoor = () => false, cap = 8, want = 24, now = () => performance.now(), rand = Math.random }) {
   const born = now();
   const links = new Map(); // id -> link
   const folk = new Map(); // id -> somebody we know of
@@ -321,6 +322,8 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
       refused.set(from, now() + 4000);
       l.why = 'dropped';
     } else if (number(m.to) && number(m.from) && m.sig) {
+      // Our own paperwork, come back because nobody knew the way. Sent on, it would go round for ever.
+      if (m.from === id) return;
       if (back.size > 500) back.clear();
       back.set(m.from, from);
       if (m.to === id) onSignal(m.from, m.sig);
@@ -329,6 +332,8 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
   }
 
   function route(to, from, sig, hops, not) {
+    // At our door in person: answered there, not the way they once were reached.
+    if (!links.has(to) && atDoor(to) && elsewhere(to, from, sig)) return true;
     const l = links.get(to) ?? links.get(folk.get(to)?.via) ?? links.get(back.get(to));
     if (!l || l.id === not) return elsewhere(to, from, sig);
     return l.say({ to, from, sig, hops });

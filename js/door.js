@@ -87,10 +87,16 @@ export function createDoor({ id, broker, ice, inside, met, take, pass, kept }) {
       let who = 0;
       pipe.on('data', (m) => {
         if (keeper !== peer || !m || typeof m !== 'object') return;
-        if (!who && Number.isInteger(m.hi) && m.hi > 0 && m.hi <= 0xffffffff && guests.size < GUESTS) {
+        if (!who && Number.isInteger(m.hi) && m.hi > 0 && m.hi <= 0xffffffff) {
           who = m.hi;
+          // Somebody back again takes their own place, last in the row. Otherwise, when it is full, the oldest visit ends.
+          const out = guests.has(who) ? who : guests.size >= GUESTS ? guests.keys().next().value : 0, old = guests.get(out);
+          guests.delete(out);
+          old?.close();
           guests.set(who, pipe);
           pipe.send({ in: inside(who) });
+          // They hang up by themselves before this. A page that died never does, and would keep its place for good.
+          setTimeout(() => { gone(); pipe.close(); }, VISIT_MS + 5000);
         } else if (who && Number.isInteger(m.to) && m.sig) m.to === id ? take(who, m.sig) : pass(m.to, who, m.sig);
       });
       const gone = () => { if (guests.get(who) === pipe) guests.delete(who); };
@@ -162,6 +168,8 @@ export function createDoor({ id, broker, ice, inside, met, take, pass, kept }) {
   return {
     knock,
     get held() { return held; },
+    /** is this one at our door now? */
+    guest: (who) => !!guests.get(who)?.open,
     /** by way of the doorkeeper we are visiting, or to a guest of ours; false if neither */
     send(to, from, sig) {
       const pipe = guests.get(to) ?? (from === id ? visit?.pipe : null);
