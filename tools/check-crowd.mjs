@@ -163,6 +163,24 @@ for (const [n, seed] of [[2, 1], [5, 2], [30, 3], [100, 4]]) {
   for (const g of w.here()) assert.ok(g.crowd.links.size <= (g.id % 2 ? 12 : 16));
 }
 
+// Late news: they walk on a little, catch up at a run, and are never guessed through the ground.
+{
+  let time = 0;
+  const c = createCrowd({ id: 1, me: () => ({ x: 0, y: 0, z: 0, yaw: 0 }), look: { name: '', worn: [] }, dial() {}, now: () => time, rand: () => 0.5 });
+  c.opened({ id: 2, send() {}, say: () => true, close() {} }, true);
+  const say = (x, y) => c.bytes(2, pack([{ id: 3, t: time + 1, age: 0, x, y, z: 0, yaw: 0, zone: 0, rev: 0 }]));
+  let was = null, top = 0, far = 0;
+  const watch = (ms) => { for (const end = time + ms; time < end; time += 20) { const p = c.pose(c.folk.get(3)); if (was) top = Math.max(top, Math.abs(p.x - was.x) / 0.02); assert.ok(p.y >= 0, 'through the ground'); far = p.x; was = { x: p.x }; } };
+  for (let i = 0; i < 20; i++) { say(i * 0.9, i === 18 ? 2 : 0); watch(300); }
+  watch(1500);
+  assert.ok(far > 17.1 + 0.5 && far < 17.1 + 0.95, `walked on to ${far}`);
+  say(22, 0); watch(3000);
+  assert.ok(top <= 6.51, `drawn at ${top.toFixed(1)} m/s`);
+  assert.ok(Math.abs(far - 22) < 1.5, 'did not catch up');
+  say(60, 0); watch(100); say(60, 0); watch(3000);
+  assert.ok(Math.abs(far - 60) < 0.01, 'a move is shown as one');
+}
+
 // Nonsense from a neighbour does nothing.
 {
   const w = world({ seed: 12 });

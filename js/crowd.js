@@ -38,6 +38,8 @@ const RECORD = 19;
 const UNIT = 500; // positions to 2 mm, +-65 m: the sky is 36 by 45
 const AGE = 25; // how old news is, in steps of this many ms: up to 6 s, and nothing older than 5 is passed on
 const HOPS = 5;
+const PACE = 6.5; // nobody is drawn faster than this sideways, in m/s: a little over flying (6) and sprinting (5.95) in main.js
+const ON_MS = 300; // when the news runs out, somebody walking is drawn walking on for this long
 
 const FLY = 1, GROUND = 2, SIT = 4, BUSY = 8, ZONE = 4; // the zone is a number 0-7 from bit 4; 0 is common ground, and what older builds send
 
@@ -120,7 +122,7 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
     let f = folk.get(rec.id);
     if (!f) {
       if (rec.age > FORGET_MS) return;
-      f = { id: rec.id, name: '', worn: [], lookRev: 0, rev: 0, t: 0, fresh: 0, direct: false, via: from, snaps: [], offset: Infinity, delay: direct ? 110 : 700, gap: 500, seen: at };
+      f = { id: rec.id, name: '', worn: [], lookRev: 0, rev: 0, t: 0, fresh: 0, direct: false, via: from, snaps: [], offset: Infinity, delay: direct ? 110 : 700, gap: 450, seen: at };
       folk.set(rec.id, f);
     }
     // What somebody says of themselves outranks what others say about them.
@@ -137,17 +139,21 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
     // clock that drifts, or a line that got longer for good, be believed after a while.
     f.offset = Math.min(f.offset + 1, f.fresh - rec.t);
     const last = f.snaps.at(-1);
-    // How stale the picture had become when this came: what the delay has to cover. Slow to forget, for bad patches.
-    if (last && !direct) f.gap = Math.max(f.gap * 0.93, at - f.offset - last.t);
+    // How stale the picture had become when this came, on average: what the delay has to cover. The worst of late was
+    // used until v2.48.0, and drew everybody farther behind than most news needs; pose() bridges the odd late piece instead.
+    if (last && !direct) f.gap += (at - f.offset - last.t - f.gap) / 8;
     // Standing still is told once a second. The first step after that must not become a second-long slide.
     if (direct && last && rec.t - last.t > 300) f.snaps.push({ ...last, t: rec.t - 60 });
     f.snaps.push({ t: rec.t, x: rec.x, y: rec.y, z: rec.z, yaw: rec.yaw });
     if (f.snaps.length > 12) f.snaps.shift();
   }
 
-  /** Where to draw somebody now: a little in the past, between two places they really were. */
+  /**
+   * Where to draw somebody now: a little in the past, between two places they really were. When the news is later than
+   * that they walk on a little, and what they are then behind or beside is caught up at a run, never in a leap.
+   */
   function pose(f, out = {}) {
-    const at = now();
+    const at = now(), most = (PACE * (at - f.seen)) / 1000;
     const aim = !f.direct ? Math.min(1500, f.gap + 50) : links.get(f.id)?.relay ? 320 : far2(f, me()) < CLOSE * CLOSE ? 110 : 220;
     const step = (at - f.seen) * 0.4;
     f.seen = at;
@@ -163,6 +169,20 @@ export function createCrowd({ id, me, look, dial, onSignal = () => {}, elsewhere
     out.y = a.y + (b.y - a.y) * k;
     out.z = a.z + (b.z - a.z) * k;
     out.yaw = a.yaw + turn * k;
+    const over = t - b.t, span = b.t - a.t;
+    // Sideways only: a jump guessed onwards would go through the ground.
+    if (over > 0 && span > 20 && k === 1 && !f.sit && !f.busy && far2(a, b) < 64) {
+      const on = Math.min(ON_MS, over) / span;
+      out.x += (b.x - a.x) * on;
+      out.z += (b.z - a.z) * on;
+    }
+    // Height is left alone: falling is faster than any run. Over 8 m is no walk but a move, and is shown as one.
+    const was = f.drawn, dx = was ? out.x - was.x : 0, dz = was ? out.z - was.z : 0, off = Math.hypot(dx, dz);
+    if (off > most && far2(out, was) < 64) {
+      out.x = was.x + (dx / off) * most;
+      out.z = was.z + (dz / off) * most;
+    }
+    f.drawn = Object.assign(was ?? {}, { x: out.x, y: out.y, z: out.z });
     return out;
   }
 
